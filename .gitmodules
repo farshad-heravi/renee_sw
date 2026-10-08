@@ -1,25 +1,25 @@
 [submodule "campetella_sim"]
 	path = campetella_sim
-	url = git@github.com:alefram/campetella_sim.git
+	url = git@gitlab.iit.it:ndf001/RENEE/campetella_sim.git
 	branch = main
 [submodule "robotnik_simulation"]
 	path = robotnik_packages/robotnik_simulation
-	url = git@github.com:farshad-heravi/robotnik_simulation.git
+	url = git@gitlab.iit.it:ndf001/RENEE/robotnik_simulation.git
 	branch = jazzy-devel
 [submodule "renee_rbvogui_navigation"]
 	path = renee_rbvogui_navigation
-	url = git@github.com:farshad-heravi/renee_rbvogui_navigation.git
+	url = git@gitlab.iit.it:ndf001/RENEE/renee_rbvogui_navigation.git
 	branch = fix/real-robot-localization-bridge
 [submodule "robotnik_description"]
 	path = robotnik_packages/robotnik_description
-	url = git@github.com:farshad-heravi/robotnik_description.git
+	url = git@gitlab.iit.it:ndf001/RENEE/robotnik_description.git
 	branch = jazzy-devel
 [submodule "onrobot-ros2"]
 	path = onrobot-ros2
-	url = git@github.com:farshad-heravi/onrobot-ros2.git
+	url = git@gitlab.iit.it:ndf001/RENEE/onrobot-ros2.git
 [submodule "Universal_Robots_ROS2_Description"]
 	path = ur_robot_packages/Universal_Robots_ROS2_Description
-	url = git@github.com:farshad-heravi/Universal_Robots_ROS2_Description.git
+	url = git@gitlab.iit.it:ndf001/RENEE/Universal_Robots_ROS2_Description.git
 	branch = jazzy
 [submodule "gz_ros2_control"]
 	path = robotnik_packages/gz_ros2_control
@@ -47,7 +47,7 @@
 	branch = main
 [submodule "Universal_Robots_ROS2_Driver"]
 	path = ur_robot_packages/Universal_Robots_ROS2_Driver
-	url = https://github.com/farshad-heravi/Universal_Robots_ROS2_Driver.git
+	url = git@gitlab.iit.it:ndf001/RENEE/Universal_Robots_ROS2_Driver.git
 	branch = jazzy-devel
 [submodule "ur_msgs"]
 	path = ur_robot_packages/ur_msgs
@@ -63,7 +63,7 @@
 	branch = ros2
 [submodule "robotnik_sensors"]
 	path = robotnik_packages/robotnik_sensors
-	url = git@github.com:alefram/robotnik_sensors.git
+	url = git@gitlab.iit.it:ndf001/RENEE/robotnik_sensors.git
 	branch = jazzy-devel
 [submodule "robotnik_common"]
 	path = robotnik_packages/robotnik_common
@@ -75,41 +75,41 @@
 	branch = jazzy-devel
 [submodule "mobile_manipulator_rbvogui_plus_moveit_config"]
 	path = mobile_manipulator_rbvogui_plus_moveit_config
-	url = git@github.com:farshad-heravi/mobile_manipulator_rbvogui_plus_moveit_config.git
+	url = git@gitlab.iit.it:ndf001/RENEE/mobile_manipulator_rbvogui_plus_moveit_config.git
 	branch = master
 [submodule "renee_behavior_tree"]
 	path = renee_behavior_tree
-	url = git@github.com:farshad-heravi/renee_behavior_tree.git
+	url = git@gitlab.iit.it:ndf001/RENEE/renee_behavior_tree.git
 	branch = master
 [submodule "renee_action_servers"]
 	path = renee_action_servers
-	url = git@github.com:farshad-heravi/renee_action_servers.git
+	url = git@gitlab.iit.it:ndf001/RENEE/renee_action_servers.git
 	branch = master
 [submodule "renee_perception"]
 	path = renee_perception
-	url = https://github.com/alefram/renee_perception
+	url = git@gitlab.iit.it:ndf001/RENEE/renee_perception.git
 	branch = feat/camera_link_service
 [submodule "vogui_ros1_ros2_bridge"]
 	path = vogui_ros1_ros2_bridge
-	url = git@github.com:alefram/vogui_ros1_ros2_bridge.git
+	url = git@gitlab.iit.it:ndf001/RENEE/vogui_ros1_ros2_bridge.git
 	branch = master
 [submodule "librealsense"]
 	path = librealsense
-	url = git@github.com:alefram/librealsense.git
+	url = git@gitlab.iit.it:ndf001/RENEE/librealsense.git
 	branch = master
 [submodule "realsense-ros"]
 	path = realsense-ros
-	url = git@github.com:alefram/realsense-ros.git
+	url = git@gitlab.iit.it:ndf001/RENEE/realsense-ros.git
 	branch = ros2-master
 [submodule "renee_trajectory_generation"]
 	path = renee_trajectory_generation
-	url = git@github.com:alefram/renee_planner.git
+	url = git@gitlab.iit.it:ndf001/RENEE/renee_planner.git
 	branch = main
 [submodule "wrist_camera_calibration"]
 	path = wrist_camera_calibration
-	url = git@github.com:farshad-heravi/wrist_camera_calibration.git
+	url = git@gitlab.iit.it:ndf001/RENEE/wrist_camera_calibration.git
 	branch = master
 [submodule "renee_vision_modules"]
 	path = renee_vision_modules
-	url = git@github.com:HessamKaveh/robot-perception-platform.git
+	url = git@gitlab.iit.it:ndf001/RENEE/robot-perception-platform.git
 	branch = main
