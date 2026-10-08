@@ -44,7 +44,9 @@ x-gazebo-simulation: &simulation
     CYCLONEDDS_URI: "<CycloneDDS><Domain><General><Interfaces><NetworkInterface name=\"lo\"/></Interfaces><AllowMulticast>false</AllowMulticast></General><Discovery><ParticipantIndex>auto</ParticipantIndex><MaxAutoParticipantIndex>120</MaxAutoParticipantIndex><Peers><Peer address=\"127.0.0.1\"/></Peers></Discovery></Domain></CycloneDDS>"
     ROS2_CLI_DISABLE_DAEMON: 1
     RENEE_SRC_PATH: /renee/src/renee_sw
-    # Real UR5e addresses, read by ur_real_entrypoint.sh (set in .env). Kept here,
+    # UR arm model for the sim (spawn_robot, start_moveit) and ur-real.
+    UR_TYPE: ${UR_TYPE:-ur15}
+    # Real UR addresses, read by ur_real_entrypoint.sh (set in .env). Kept here,
     # not in the ur-real service: a service-level `environment:` would replace
     # this whole block (YAML merge is shallow) and drop CYCLONEDDS_URI etc.
     UR_ROBOT_IP: ${UR_ROBOT_IP:-192.168.0.101}
@@ -429,9 +431,11 @@ services:
       start_period: 60s
   ur-real:
     <<: *simulation
-    # Real UR5e: ur_robot_driver + MoveIt + RViz (start_moveit_real.launch.py).
-    # Env overrides: UR_ROBOT_IP (default 192.168.0.101), UR_REVERSE_IP (this
-    # host's wired IP, default 192.168.0.150), UR_END_EFFECTOR, UR_USE_RVIZ.
+    # Real UR arm: ur_robot_driver + MoveIt + RViz (start_moveit_real.launch.py).
+    # Env overrides: UR_TYPE (default ur15), UR_ROBOT_IP (default 192.168.0.101),
+    # UR_REVERSE_IP (this host's wired IP, default 192.168.0.150),
+    # UR_KINEMATICS_FILE (default /renee/<UR_TYPE>_calibration.yaml),
+    # UR_END_EFFECTOR, UR_USE_RVIZ.
     # Needs the External Control URCap program running on the pendant (host IP
     # = UR_REVERSE_IP) before trajectories execute.
     # NOTE: the rover (wifi) and UR (LAN) share 192.168.0.0/24 and ethernet wins

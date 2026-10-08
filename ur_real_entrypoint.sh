@@ -15,10 +15,20 @@ if [ "${UR_STATIC_MAP_TF:-true}" = "true" ]; then
     ros2 run tf2_ros static_transform_publisher --z 0.1165 --frame-id robot_base_footprint --child-frame-id robot_base_link &
     ros2 run tf2_ros static_transform_publisher --x -0.012 --z 0.1775 --frame-id robot_base_link --child-frame-id robot_chassis_link &
 fi
+# Arm model (ur5e, ur15, ...). Kinematics: UR_KINEMATICS_FILE, else this arm's
+# extracted calibration /renee/<ur_type>_calibration.yaml, else the nominal
+# ur_description kinematics (the driver then warns the calibration doesn't match).
+UR_TYPE=${UR_TYPE:-ur15}
+UR_KINEMATICS_FILE=${UR_KINEMATICS_FILE:-/renee/${UR_TYPE}_calibration.yaml}
+if [ ! -f "$UR_KINEMATICS_FILE" ]; then
+    echo "[ur-real] $UR_KINEMATICS_FILE not found, using nominal $UR_TYPE kinematics" >&2
+    UR_KINEMATICS_FILE=$(ros2 pkg prefix ur_description)/share/ur_description/config/${UR_TYPE}/default_kinematics.yaml
+fi
 ros2 launch renee_rbvogui_plus_moveit_config start_moveit_real.launch.py \
+    ur_type:=${UR_TYPE} \
     robot_ip:=${UR_ROBOT_IP:-192.168.0.101} \
     reverse_ip:=${UR_REVERSE_IP:-192.168.0.150} \
-    kinematics_params_file:=${UR_KINEMATICS_FILE:-/renee/ur5e_calibration.yaml} \
+    kinematics_params_file:=${UR_KINEMATICS_FILE} \
     headless_mode:=${UR_HEADLESS_MODE:-true} \
     end_effector:=${UR_END_EFFECTOR:-none} \
     use_rviz:=${UR_USE_RVIZ:-true}
