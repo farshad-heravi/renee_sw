@@ -103,6 +103,7 @@ x-gazebo-simulation: &simulation
     - ./demo_spawn.sh:/demo_spawn.sh:ro
     - ./scanning_entrypoint.sh:/scanning_entrypoint.sh:ro
     - ./wrist_calibration_entrypoint.sh:/wrist_calibration_entrypoint.sh:ro
+    - ./camera_server_entrypoint.sh:/camera_server_entrypoint.sh:ro
     - ./ur_real_entrypoint.sh:/ur_real_entrypoint.sh:ro
 
 x-healthcheck-defaults: &healthcheck_defaults
@@ -566,6 +567,27 @@ services:
       jetson-camera-tunnel:
         condition: service_started
         required: false
+  # Only the ZED CaptureCameraFrames server (/capture_camera_frames), for the robotic cell: no MoveIt and no
+  # arm servers (those come from ur-real / action-servers). Needs the Jetson link: the jetson-* services and
+  # the camera link service on the Jetson (the ROS 1 ZED wrapper must not hold the camera).
+  camera-server:
+    <<: *simulation
+    command: /camera_server_entrypoint.sh
+    depends_on:
+      jetson-ssh-setup:
+        condition: service_completed_successfully
+        required: false
+      jetson-code-sync:
+        condition: service_completed_successfully
+        required: false
+      jetson-camera-tunnel:
+        condition: service_started
+        required: false
+    healthcheck:
+      <<: *healthcheck_defaults
+      test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
+             "action", "/capture_camera_frames"]
+      start_period: 60s
   # RViz with the "Calibration Status" panel (live state, stage, progress, next target), the robot, the
   # planning scene (desk slab) and the planned / next-target views. Separate RViz instance: the robot's own
   # RViz (ur-real) is not touched. Needs DISPLAY.
