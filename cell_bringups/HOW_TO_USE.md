@@ -64,7 +64,7 @@ All from the repo root. `.env` provides the IPs.
 | Goal | Command |
 |---|---|
 | UR arm only (driver + MoveIt + RViz) | `docker compose up ur-real` |
-| Arm action servers (needs `ur-real`) | `docker compose up action-servers` |
+| Arm action servers (needs `ur-real`) | `docker compose up arm-action-servers` |
 | Rover mapping | `docker compose up slam-real` |
 | Rover localization on the saved map | `docker compose up localize-real` |
 | Rover navigation | `docker compose up navigate-real` |
@@ -79,10 +79,35 @@ All from the repo root. `.env` provides the IPs.
 - Jetson / camera access: one-time key setup with `docker compose run --rm jetson-ssh-setup`,
   then `ssh -J robot@192.168.0.200 jetson@192.168.1.60`.
 
+## When to run `activate_scaled_trajectory_controller.sh`
+
+`ur-real` activates `scaled_joint_trajectory_controller` at startup. Run this script when it is
+up but the arm no longer moves:
+- **after a protective stop, an emergency stop or a power cycle of the arm**, or after the
+  program was stopped or the pendant was switched between Local and Remote. The External
+  Control program stops, so MoveIt plans fine but nothing is executed (or execution times out).
+- **after another controller was switched in** (freedrive, forward position/velocity, ...), or
+  when MoveIt reports that `scaled_joint_trajectory_controller` is not active.
+
+```
+docker compose run --rm ros_terminal            # in another terminal, if none is running
+./cell_bringups/activate_scaled_trajectory_controller.sh
+```
+
+What it does:
+1. Runs its commands in the newest running `ros_terminal` container. Set `CONTAINER=<name>` to
+   use another one, e.g. `CONTAINER=renee_sw-ur-real-1`.
+2. Activates `scaled_joint_trajectory_controller`.
+3. Reads `/io_and_status_controller/robot_program_running`. If the program isn't running, it
+   calls `/io_and_status_controller/resend_robot_program` and waits up to 5 s.
+
+It ends with `robot_program_running: true`. If it still fails after the resend, clear the cause on
+the pendant first (popup, protective stop, Remote mode in headless mode) and run it again.
+
 ## Wrist camera only
 
 `camera-server` runs only the ZED capture action server `/capture_camera_frames`. It doesn't
-start MoveIt or the arm servers, so it runs alongside `ur-real` / `action-servers` or without
+start MoveIt or the arm servers, so it runs alongside `ur-real` / `arm-action-servers` or without
 them.
 
 ```
@@ -111,8 +136,7 @@ ros2 action send_goal /capture_camera_frames renee_action_servers/action/Capture
   "{mode: rgbd, num_frames: 5}"
 ```
 
-Stop it with `docker compose stop camera-server`. The same server is also started by
-`wrist-calibration-servers`, so don't run both.
+Stop it with `docker compose stop camera-server`.
 
 ## Troubleshooting
 
@@ -123,6 +147,7 @@ Stop it with `docker compose stop camera-server`. The same server is also starte
 | Rover answers ping but SSH / 11311 time out | Seen right after power-up. It cleared by itself within a few minutes. It can also be the Teltonika's port-scan protection reacting to many port probes from one PC, so don't port-scan the rover. Wait and retry. |
 | UR answers ping but 29999 / 30001-30004 time out | The UR's own firewall: pendant → Settings → Security. Allow `192.168.10.0/24` and enable the Dashboard / RTDE / primary interfaces. |
 | `ssh root@192.168.0.1` shows a different host key | The Teltonika forwards wan port 22 to the rover PC, so you're talking to the rover. Don't accept the key. Use `ssh -J robot@192.168.0.200 root@192.168.0.1` or the web UI. |
+| MoveIt plans but the arm doesn't move | The External Control program stopped or the trajectory controller is inactive. Run `./cell_bringups/activate_scaled_trajectory_controller.sh`. |
 | UR connects then drops / protective stops | The PC is on wifi. Use the cable, re-run the script, and update the pendant host IP. |
 | Camera capture fails with `Connection reset by peer` | Nothing listens on port 7788 on the Jetson. Check `docker logs renee_sw-jetson-code-sync-1`: if it says `the camera is held by: zed_wrapper_node`, the ROS 1 ZED wrapper is running. Stop it (`ssh -J robot@192.168.0.200 jetson@192.168.1.60 'screen -S zed -X quit'`), then `docker compose up jetson-code-sync` to start the camera link service. |
 
