@@ -1,0 +1,145 @@
+# How to use (real robot)
+
+Day-to-day steps for running the stack on the real rover + UR arm.
+Simulation, cloning and building are in [README.md](README.md).
+
+## Network
+
+```
+Internet ── TP-Link router 192.168.10.1 (SSID RENEE / RENEE_5G)
+              ├─ cable ── UR arm            192.168.10.10
+              ├─ cable or wifi ── this PC   DHCP lease (e.g. 192.168.10.104)
+              └─ wifi RENEE_5G ── Teltonika RUTX50 (rover router) 192.168.10.2
+                                    └─ rover LAN 192.168.0.0/24 (unchanged)
+                                         ├─ rover PC (ROS 1 master) 192.168.0.200
+                                         ├─ sensors 192.168.0.10 / .11 / .12
+                                         └─ (via rover PC) Jetson 192.168.1.60
+```
+
+- The rover's own network is not touched. The Teltonika joins `RENEE_5G` as a wifi client
+  and comes back on its own after a power cycle.
+- The rover LAN is reached through the Teltonika, so the PC needs the route
+  `192.168.0.0/24 via 192.168.10.2`. `setup_router_network.sh` sets it.
+
+## Every session
+
+1. Power on the TP-Link, the rover and the UR arm. Give the rover a couple of minutes to boot.
+2. Connect this PC to the TP-Link (cable preferred, or wifi `RENEE_5G`).
+3. Run the network script from the repo root:
+   ```
+   ./cell_bringups/setup_router_network.sh
+   ```
+   It should end with `All good.`
+4. On the UR pendant, check that the **External Control URCap host IP** equals the
+   `UR_REVERSE_IP` the script just wrote to `.env` (it prints it). If it changed, update the
+   pendant.
+5. Start the services you need (see below).
+
+## When to run `setup_router_network.sh`
+
+Run it:
+- **after every boot of this PC**, before `docker compose up` (the wired rover route isn't
+  saved, on purpose).
+- **after every (re)connect to the TP-Link**, like plugging the cable in, unplugging it, or
+  switching between cable and wifi. Your IP changes with the link.
+- **when your IP changed** (a new DHCP lease). The script rewrites `UR_REVERSE_IP` and
+  `HOST_WIFI_IP` in `.env`. Restart `bridge-real` / `ur-real` afterwards so they pick it up,
+  and update the pendant's External Control host IP.
+- **when something is unreachable**, as a quick diagnosis. The last block pings the TP-Link,
+  Teltonika, rover and UR, and opens one TCP port on the rover (11311) and the UR (29999).
+
+What it does (no sudo needed):
+1. Finds the interfaces on `192.168.10.0/24` and picks the cable over wifi if both are up.
+2. Sets the rover route on that interface (metric 50). If wifi is also connected, the wifi copy
+   gets metric 650 so rover traffic always uses one path.
+3. Writes the PC's current IP into `.env` (`UR_REVERSE_IP`, `HOST_WIFI_IP`).
+4. Runs the reachability check.
+
+Options: `--no-env` leaves `.env` alone, and `--no-check` skips the reachability check.
+
+## Starting the real-robot services
+
+All from the repo root. `.env` provides the IPs.
+
+| Goal | Command |
+|---|---|
+| UR arm only (driver + MoveIt + RViz) | `docker compose up ur-real` |
+| Arm action servers (needs `ur-real`) | `docker compose up action-servers` |
+| Rover mapping | `docker compose up slam-real` |
+| Rover localization on the saved map | `docker compose up localize-real` |
+| Rover navigation | `docker compose up navigate-real` |
+| Behavior tree | `docker compose up bt` |
+| Wrist camera (ZED) capture server only | `docker compose up camera-server` |
+
+- `slam-real`, `localize-real` and `navigate-real` start `bridge-real` (the ROS 1 ↔ ROS 2 bridge)
+  on their own and wait until rover odometry arrives.
+- `ur-real` runs standalone and publishes its own static `robot_map`. When the rover stack runs
+  alongside, start it with `UR_STATIC_MAP_TF=false`.
+- The UR only executes trajectories while the **External Control program runs on the pendant**.
+- Jetson / camera access: one-time key setup with `docker compose run --rm jetson-ssh-setup`,
+  then `ssh -J robot@192.168.0.200 jetson@192.168.1.60`.
+
+## Wrist camera only
+
+`camera-server` runs only the ZED capture action server `/capture_camera_frames`. It doesn't
+start MoveIt or the arm servers, so it runs alongside `ur-real` / `action-servers` or without
+them.
+
+```
+docker compose up -d camera-server
+```
+
+- It first starts `jetson-ssh-setup`, `jetson-code-sync` (syncs the Jetson code and starts the
+  camera link service there) and `jetson-camera-tunnel` (port 7788 to the Jetson).
+- The container turns `healthy` once `/capture_camera_frames` is up.
+- The camera is on the Jetson. The rover no longer starts the ROS 1 ZED wrapper at boot
+  (`ROBOT_RUN_EXTERNAL_MACHINE=false` in `~/robot_params/bringup.env` on the rover PC), so the
+  camera is free for the camera link service.
+
+Grab one RGB-D frame and save it on the host (`captures/<timestamp>/`: `rgb.png`, `depth.npy`,
+`camera_info.json`, ...):
+
+```
+docker exec renee_sw-camera-server-1 bash -c 'cd /renee && source install/setup.bash && \
+  python3 src/renee_sw/renee_action_servers/scripts/capture_rgbd_frame.py'
+```
+
+Or call the action directly (frames are published on the server's topics):
+
+```
+ros2 action send_goal /capture_camera_frames renee_action_servers/action/CaptureCameraFrames \
+  "{mode: rgbd, num_frames: 5}"
+```
+
+Stop it with `docker compose stop camera-server`. The same server is also started by
+`wrist-calibration-servers`, so don't run both.
+
+## Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| Script says "Not connected to the TP-Link" | The PC isn't on `192.168.10.0/24`. Plug in the cable or join `RENEE_5G`. |
+| Teltonika / rover / UR "UNREACHABLE" in the check | The device is off or still booting, or the Teltonika isn't on `RENEE_5G`. Wait, then re-run. |
+| Rover answers ping but SSH / 11311 time out | Seen right after power-up. It cleared by itself within a few minutes. It can also be the Teltonika's port-scan protection reacting to many port probes from one PC, so don't port-scan the rover. Wait and retry. |
+| UR answers ping but 29999 / 30001-30004 time out | The UR's own firewall: pendant → Settings → Security. Allow `192.168.10.0/24` and enable the Dashboard / RTDE / primary interfaces. |
+| `ssh root@192.168.0.1` shows a different host key | The Teltonika forwards wan port 22 to the rover PC, so you're talking to the rover. Don't accept the key. Use `ssh -J robot@192.168.0.200 root@192.168.0.1` or the web UI. |
+| UR connects then drops / protective stops | The PC is on wifi. Use the cable, re-run the script, and update the pendant host IP. |
+| Camera capture fails with `Connection reset by peer` | Nothing listens on port 7788 on the Jetson. Check `docker logs renee_sw-jetson-code-sync-1`: if it says `the camera is held by: zed_wrapper_node`, the ROS 1 ZED wrapper is running. Stop it (`ssh -J robot@192.168.0.200 jetson@192.168.1.60 'screen -S zed -X quit'`), then `docker compose up jetson-code-sync` to start the camera link service. |
+
+## One-time setup (already done, for reference)
+
+- **TP-Link:** LAN `192.168.10.1/24`, router mode, WAN = building network. The DHCP pool is
+  still the default (`.100–.199`), so the UR's static `.10` is outside it.
+- **Teltonika RUTX50** (RutOS 7.13): interface `RENEE` (static `192.168.10.2`, gateway
+  `192.168.10.1`, metric 3) in the wan zone, with a wifi client for `RENEE_5G` on the 5 GHz
+  radio. Its own AP `SHRP0-250211AB_5G` therefore runs on the same channel (36). Plus the
+  firewall rule `RENEE ping to LAN`. The pre-change configs are saved on the router as
+  `/root/{wireless,network,firewall}.bak-pre-renee`.
+- **UR pendant:** static `192.168.10.10/24`, gateway `192.168.10.1`.
+
+## Still to do
+
+- Reserve the PC's ethernet MAC on the TP-Link (and, if you use it, the wifi MAC), so the
+  PC's IP and the pendant's External Control host IP stop changing.
+- Optional: add a static route on the TP-Link (`192.168.0.0/24` → `192.168.10.2`), so other
+  devices on the router can reach the rover without their own route.
