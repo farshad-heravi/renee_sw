@@ -544,8 +544,10 @@ services:
   # Wrist-camera hand-eye calibration (package wrist_camera_calibration). Start the robot + MoveIt
   # (sim or real) first, put a fixed ChArUco board on the desk, then:
   #   WCC_ARGS="num_images:=20" docker compose up wrist-calibration   (WCC_ARGS = extra launch args)
-  # Results go to wrist_camera_calibration/saved/ (mounted workspace). Needs DISPLAY for the GUI and an
-  # arm_camera GrabFrame server (the real one, or the `wrist-calibration-mock` service for tests).
+  # Results go to wrist_camera_calibration/saved/ (mounted workspace). Needs DISPLAY for the GUI.
+  # Real arm: start `arm-action-servers` (/moveit_arm_joint_motion_plan) and `camera-server` (ZED) first.
+  # No compose dependency on them: a dry run (execute:=false) needs neither, and the mock/fake-robot
+  # tests bring their own (`wrist-calibration-mock` for the camera).
   wrist-calibration:
     <<: *simulation
     command: /wrist_calibration_entrypoint.sh calibrate ${WCC_ARGS:-}
@@ -566,23 +568,6 @@ services:
   wrist-calibration-mock:
     <<: *simulation
     command: /wrist_calibration_entrypoint.sh mock ${WCC_ARGS:-}
-  # Action servers for a real-arm calibration: arm planner (/moveit_arm_joint_motion_plan, needs MoveIt
-  # from `ur-real` running) + the ZED CaptureCameraFrames server (needs the Jetson link: the jetson-*
-  # services). Start this first, then wrist-calibration and wrist-calibration-rviz. For a camera server
-  # started elsewhere: WCC_CAMERA_SERVER=0.
-  wrist-calibration-servers:
-    <<: *simulation
-    command: /wrist_calibration_entrypoint.sh servers
-    depends_on:
-      jetson-ssh-setup:
-        condition: service_completed_successfully
-        required: false
-      jetson-code-sync:
-        condition: service_completed_successfully
-        required: false
-      jetson-camera-tunnel:
-        condition: service_started
-        required: false
   # Only the ZED CaptureCameraFrames server (/capture_camera_frames), for the robotic cell: no MoveIt and no
   # arm servers (those come from ur-real / arm-action-servers). Needs the Jetson link: the jetson-* services and
   # the camera link service on the Jetson (the ROS 1 ZED wrapper must not hold the camera).
