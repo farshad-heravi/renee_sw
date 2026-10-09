@@ -79,6 +79,83 @@ All from the repo root. `.env` provides the IPs.
 - Jetson / camera access: one-time key setup with `docker compose run --rm jetson-ssh-setup`,
   then `ssh -J robot@192.168.0.200 jetson@192.168.1.60`.
 
+## `slam-real`, `localize-real` and `navigate-real`
+
+These are for the rover base. All three use `bridge-real`, which relays odom, scans and TF from the
+rover's ROS 1 master to ROS 2 and passes `cmd_vel` back. Compose starts the bridge for you.
+
+```
+rover (ROS 1) ⇄ bridge-real ─┬─► slam-real       build a new map             (alone)
+                             └─► localize-real   where am I on a saved map
+                                      └─► navigate-real   drive to a goal on that map
+```
+
+| Service | Use it when | What it runs | Healthy when |
+|---|---|---|---|
+| `slam-real` | The environment has **no map yet or has changed** (furniture moved, a new room). Drive the rover around by hand to build one. | `slam_toolbox` in mapping mode (`configs/mapper_params_online_async_real.yaml`), front-laser self-hit filter, RViz | TF `robot_map → robot_odom` exists |
+| `localize-real` | A map exists and you only need **the rover's pose on it**: to watch it in RViz, or to give the arm and BT a correct `robot_map` frame. It doesn't move the rover. | `slam_toolbox` in localization mode on `maps/$REAL_MAP` (default `real_robot_environment_v4`), `map_server` on `/map`, RViz | TF `robot_map → robot_odom` exists |
+| `navigate-real` | The rover must **drive itself** to goals (RViz "Nav2 Goal", the BT's navigation steps). | Nav2 (`renee_rbvogui_navigation`, `*_real.yaml` configs), `cmd_vel` on `/robot/move_base/cmd_vel`, collision monitor | `/robot/bt_navigator` is up |
+
+- **Run `slam-real` and `localize-real` one at a time.** Both publish `robot_map → robot_odom`.
+- `navigate-real` starts `localize-real` itself, so `docker compose up navigate-real` is enough
+  for autonomous driving. It reuses the RViz window from `localize-real`.
+- **After mapping**, save both the occupancy map (`.yaml` + `.pgm`) and the slam_toolbox
+  posegraph (`.posegraph` + `.data`) into `maps/` **from the same session**. `REAL_MAP` points
+  at both. Start `localize-real` with `REAL_MAP=<name>` to use the new map.
+- The rover's own safety lasers / PLC are **not active** under Nav2. The only protection is the
+  collision monitor. `COLLISION_MODE=both|front|rear|none` (default `both`) selects which lasers
+  it uses. Switch at runtime with `ros2 run renee_rbvogui_navigation collision_mode <mode>`.
+- When the arm runs in the same session, start `ur-real` with `UR_STATIC_MAP_TF=false`. The
+  rover stack then provides `robot_map`.
+
+## `ur-real` and `arm-action-servers`
+
+They are two layers. `ur-real` drives the arm; `arm-action-servers` gives our own code a simple
+"move the arm there" action on top of it.
+
+```
+your code / bt / wrist-calibration
+        │  /moveit_arm_motion_plan, /moveit_arm_joint_motion_plan
+        ▼
+arm-action-servers ──► move_group (/robot/move_action) ──► ur_robot_driver ──► UR arm
+                       └──────────────── ur-real ─────────────────┘
+```
+
+**`ur-real`: the arm itself** (`ur_real_entrypoint.sh`, `start_moveit_real.launch.py`)
+- Starts `ur_robot_driver` (talks to the UR at `UR_ROBOT_IP`, controllers incl.
+  `scaled_joint_trajectory_controller`), MoveIt `move_group` in the `robot` namespace, and RViz.
+- Loads this arm's kinematic calibration (`/renee/<UR_TYPE>_calibration.yaml`, else nominal).
+- Publishes a fixed `robot_map → robot_base_footprint → robot_base_link → robot_chassis_link` chain
+  so MoveIt works without the rover (turn off with `UR_STATIC_MAP_TF=false`).
+- Use it alone when you want to **move the arm by hand from RViz** (MotionPlanning panel), check
+  the driver / pendant connection, or run any tool that talks to `move_group` directly.
+- Healthy once `/robot/move_action` is up.
+
+**`arm-action-servers`: our motion API** (`arm_action_servers_entrypoint.sh`, `renee_action_servers`)
+- Waits for `/robot/move_action`, then starts two action servers (planning group `arm`):
+
+  | Action | Type | Goal |
+  |---|---|---|
+  | `/moveit_arm_motion_plan` | `ArmMotionPlan` | Cartesian `target_pose` (PoseStamped), optional `tcp_link` |
+  | `/moveit_arm_joint_motion_plan` | `ArmJointMotionPlan` | `joint_names` + `joint_positions` |
+
+  Both plan **and execute**, and accept a planner (`ompl`/`RRTConnect`, `pilz_industrial_motion_planner`/`PTP`/`LIN`, ...)
+  and velocity / acceleration scaling.
+- Use it whenever **a program, not a person, moves the arm**: the behavior tree (`bt`),
+  wrist-camera calibration (`wrist-calibration`), `move_hand_eye_tcp.py`, or a manual
+  `ros2 action send_goal`. Without it these clients have nothing to call.
+- Detects sim vs real by itself (`ARM_ACTION_SERVERS_SIM_TIME=auto`: `use_sim_time` only if
+  `/clock` is published), so the same service is used in simulation (on top of `moveit`).
+
+Typical real-arm order: `docker compose up -d ur-real`, wait for `healthy`, then
+`docker compose up -d arm-action-servers`. Example goal (for pose goals with no tool attached,
+use `tcp_link: robot_arm_tool0`):
+
+```
+ros2 action send_goal /moveit_arm_joint_motion_plan renee_action_servers/action/ArmJointMotionPlan \
+  "{joint_names: [...], joint_positions: [...], velocity_scaling: 0.1}"
+```
+
 ## When to run `activate_scaled_trajectory_controller.sh`
 
 `ur-real` activates `scaled_joint_trajectory_controller` at startup. Run this script when it is
