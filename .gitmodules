@@ -108,7 +108,7 @@
 [submodule "wrist_camera_calibration"]
 	path = wrist_camera_calibration
 	url = git@gitlab.iit.it:ndf001/RENEE/wrist_camera_calibration.git
-	branch = master
+	branch = laptop-zed-sdk
 [submodule "renee_vision_modules"]
 	path = renee_vision_modules
 	url = git@gitlab.iit.it:ndf001/RENEE/robot-perception-platform.git
