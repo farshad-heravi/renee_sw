@@ -31,6 +31,9 @@ if [ ! -f "$UR_KINEMATICS_FILE" ]; then
     echo "[ur-real] WARNING: $UR_KINEMATICS_FILE not found, using NOMINAL $UR_TYPE kinematics" >&2
     UR_KINEMATICS_FILE=$(ros2 pkg prefix ur_description)/share/ur_description/config/${UR_TYPE}/default_kinematics.yaml
 fi
+# rover_frame_aliases: legacy ROS1 rover frame aliases (launch default, kept for
+# ur-real); ur-zenoh sets ROVER_FRAME_ALIASES=false since the ROS 2 rover publishes
+# robot_*_base_wheel and the docking contact itself.
 ros2 launch renee_rbvogui_plus_moveit_config start_moveit_real.launch.py \
     ur_type:=${UR_TYPE} \
     robot_ip:=${UR_ROBOT_IP:-192.168.0.101} \
@@ -38,4 +41,5 @@ ros2 launch renee_rbvogui_plus_moveit_config start_moveit_real.launch.py \
     kinematics_params_file:=${UR_KINEMATICS_FILE} \
     headless_mode:=${UR_HEADLESS_MODE:-true} \
     end_effector:=${UR_END_EFFECTOR:-none} \
-    use_rviz:=${UR_USE_RVIZ:-true}
+    use_rviz:=${UR_USE_RVIZ:-true} \
+    rover_frame_aliases:=${ROVER_FRAME_ALIASES:-true}
