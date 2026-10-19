@@ -161,8 +161,8 @@ x-zenoh-real: &zenoh_real
     VOGUI_HOST: ${VOGUI_HOST:-192.168.0.200}
     ROVER_STOP_NAV: ${ROVER_STOP_NAV:-true}
     ROVER_STOP_LOCALIZATION: ${ROVER_STOP_LOCALIZATION:-true}
-    NAV_RVIZ: ${NAV_RVIZ:-false}
     ROVER_FRAME_ALIASES: ${ROVER_FRAME_ALIASES:-false}
+    UR_ROS2_ROVER: "true"
 
 # All healthchecks shell out to renee_bringup_utils' wait_for_ros (built into
 # /renee/install by the `builder` service).

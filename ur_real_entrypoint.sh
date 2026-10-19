@@ -34,6 +34,8 @@ fi
 # rover_frame_aliases: legacy ROS1 rover frame aliases (launch default, kept for
 # ur-real); ur-zenoh sets ROVER_FRAME_ALIASES=false since the ROS 2 rover publishes
 # robot_*_base_wheel and the docking contact itself.
+# ros2_rover: ur-zenoh sets UR_ROS2_ROVER=true (move_group leaves
+# /robot/robot_description to the rover); ur-real keeps false.
 ros2 launch renee_rbvogui_plus_moveit_config start_moveit_real.launch.py \
     ur_type:=${UR_TYPE} \
     robot_ip:=${UR_ROBOT_IP:-192.168.0.101} \
@@ -42,4 +44,5 @@ ros2 launch renee_rbvogui_plus_moveit_config start_moveit_real.launch.py \
     headless_mode:=${UR_HEADLESS_MODE:-true} \
     end_effector:=${UR_END_EFFECTOR:-none} \
     use_rviz:=${UR_USE_RVIZ:-true} \
-    rover_frame_aliases:=${ROVER_FRAME_ALIASES:-true}
+    rover_frame_aliases:=${ROVER_FRAME_ALIASES:-true} \
+    ros2_rover:=${UR_ROS2_ROVER:-false}

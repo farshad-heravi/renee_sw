@@ -13,12 +13,12 @@ source install/setup.bash
 # Localization comes from localize-zenoh (this host's slam_toolbox + map_server
 # on /map, robot_map -> robot_odom), not the rover's AMCL. Two overrides beyond use_sim:=false (see
 # nav2_task.launch.py comments):
-# - controller_config/behavior_config: the _real.yaml variants, which set
-#   enable_stamped_cmd_vel: false and use_sim_time: false in their nested
-#   local_costmap/behavior_server blocks.
+# - controller_config/behavior_config: controller_server_zenoh.yaml (MPPI) and
+#   behavior_server_real.yaml, which set enable_stamped_cmd_vel: false and
+#   use_sim_time: false in their nested local_costmap/behavior_server blocks.
 # - cmd_vel_topic:=move_base/cmd_vel: the plain-Twist input of the rover's
 #   twist_mux (the rover's own velocity_smoother is its only other publisher).
-# bt_navigator_real.yaml / bond_timeout: longer action-ack (500 ms) and bond (10 s)
+# bt_navigator_zenoh.yaml / bond_timeout: longer action-ack (500 ms) and bond (10 s)
 # timeouts, since every message goes through the Zenoh router (see that file).
 # Plus a collision_monitor between Nav2 and move_base/cmd_vel (the rover's own
 # safety lasers/PLC are not active — see collision_monitor_real.yaml).
@@ -37,17 +37,12 @@ rover_stop_screen_or_exit navigation navigation_complete.launch.py navigate_zeno
 # self-hits the same way localize-zenoh does for the front laser.
 scan_footprint_filter --ros-args -r __node:=rear_scan_footprint_filter \
     -r scan_in:=/robot/rear_laser/scan -r scan_out:=/robot/rear_laser/scan_filtered &
-# localize-zenoh opens RViz (slam_real.rviz); NAV_RVIZ=true opens a second
-# one, e.g. when localize-zenoh runs headless.
-if [ "${NAV_RVIZ:-false}" = true ]; then
-    ros2 run rviz2 rviz2 -d $RENEE_SRC_PATH/configs/slam_real.rviz \
-      --ros-args -r __node:=renee_nav_rviz &
-fi
+# No RViz here: the navigation RViz (slam_real.rviz) is opened by localize-zenoh.
 ros2 launch renee_rbvogui_navigation navigation.launch.py use_sim:=false robot_id:=robot \
-    controller_config:=$RENEE_SRC_PATH/renee_rbvogui_navigation/config/controller_server_real.yaml \
+    controller_config:=$RENEE_SRC_PATH/renee_rbvogui_navigation/config/controller_server_zenoh.yaml \
     planner_config:=$RENEE_SRC_PATH/renee_rbvogui_navigation/config/planner_server_real.yaml \
     bt_nav_to_pose_xml:=$RENEE_SRC_PATH/renee_rbvogui_navigation/config/behavior_trees/navigate_to_pose_real.xml \
-    bt_navigator_config:=$RENEE_SRC_PATH/renee_rbvogui_navigation/config/bt_navigator_real.yaml \
+    bt_navigator_config:=$RENEE_SRC_PATH/renee_rbvogui_navigation/config/bt_navigator_zenoh.yaml \
     bond_timeout:=${NAV_BOND_TIMEOUT:-10.0} \
     behavior_config:=$RENEE_SRC_PATH/renee_rbvogui_navigation/config/behavior_server_real.yaml \
     cmd_vel_topic:=move_base/cmd_vel \
