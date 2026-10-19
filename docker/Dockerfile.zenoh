@@ -1,0 +1,13 @@
+# Sim image plus rmw_zenoh_cpp, sshpass and ssh, for the services
+# that talk to the ROS 2 RB-Vogui over Zenoh (zenoh-router,
+# rover-clock-sync, navigate-zenoh, ...). Tagged renee-zenoh:jazzy.
+#
+# Author: Alexis Fraudita (alexis.fraudita@iit.it)
+FROM farshadnh/fnh_robotnik_sim:latest
+
+USER root
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ros-jazzy-rmw-zenoh-cpp sshpass openssh-client \
+ && rm -rf /var/lib/apt/lists/*
+USER robot
