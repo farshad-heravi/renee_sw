@@ -8,7 +8,7 @@ x-gazebo-simulation: &simulation
   # `runtime: nvidia` hook path handles the graphics capability injection
   # completely (confirmed: `docker info` lists `nvidia` as a runtime).
   runtime: nvidia
-  environment:
+  environment: &sim_env
     ROS_DOMAIN_ID: 0
     DISPLAY: ${DISPLAY}
     GZ_VERSION: harmonic
@@ -108,6 +108,12 @@ x-gazebo-simulation: &simulation
     - ./wrist_calibration_entrypoint.sh:/wrist_calibration_entrypoint.sh:ro
     - ./camera_server_entrypoint.sh:/camera_server_entrypoint.sh:ro
     - ./ur_real_entrypoint.sh:/ur_real_entrypoint.sh:ro
+    # ROS 2 rover over Zenoh (x-zenoh-real services); scripts kept in zenoh/.
+    - ./zenoh/localize_zenoh_entrypoint.sh:/localize_zenoh_entrypoint.sh:ro
+    - ./zenoh/navigation_zenoh_entrypoint.sh:/navigation_zenoh_entrypoint.sh:ro
+    - ./zenoh/rover_clock_sync.sh:/rover_clock_sync.sh:ro
+    - ./zenoh/zenoh_router_entrypoint.sh:/zenoh_router_entrypoint.sh:ro
+    - ./zenoh/rover_screen_stop.sh:/rover_screen_stop.sh:ro
 
 x-healthcheck-defaults: &healthcheck_defaults
   interval: 5s
@@ -116,6 +122,47 @@ x-healthcheck-defaults: &healthcheck_defaults
   # checks, marking dependencies unhealthy and preventing Nav2 from starting.
   timeout: 20s
   retries: 3
+
+# Real-robot (Zenoh) services: every healthcheck run creates a ROS node whose
+# discovery traffic goes through the router, so probe less often than in sim.
+x-healthcheck-real: &healthcheck_real
+  <<: *healthcheck_defaults
+  interval: 30s
+
+# Real-robot services that talk to the ROS 2 RB-Vogui. The rover runs Jazzy on
+# rmw_zenoh_cpp (ROS_DOMAIN_ID 38) with its Zenoh router on tcp/<rover>:7447.
+# Local nodes use the rmw_zenoh default (peers of a LOCAL router on
+# tcp/localhost:7447, the `zenoh-router` service) and that router is
+# linked to the rover's, so only topics subscribed across hosts cross the
+# wifi. Needs the rmw_zenoh image (docker/Dockerfile.zenoh). ROS_DOMAIN_ID
+# here overrides the simulation's 0. YAML merge is shallow, so the
+# environment is its own anchor (merging the simulation one) that services
+# extend instead of replacing.
+x-zenoh-real: &zenoh_real
+  <<: *simulation
+  image: renee-zenoh:jazzy
+  build:
+    # The Dockerfile copies nothing, so a tiny context avoids sending the
+    # whole repository to the Docker daemon.
+    context: ./docker
+    dockerfile: Dockerfile.zenoh
+  env_file:
+    - path: .env
+      required: false
+  environment: &zenoh_real_env
+    <<: *sim_env
+    RMW_IMPLEMENTATION: rmw_zenoh_cpp
+    ROS_DOMAIN_ID: ${VOGUI_ROS_DOMAIN_ID:-38}
+    # Local nodes are Zenoh *clients* of the local router, not peers: in peer
+    # mode the routers' gossip hands them the rover nodes' 127.0.0.1 locators,
+    # they try to connect there directly, fail, and never see rover data.
+    ZENOH_SESSION_OVERRIDE: &zenoh_session 'mode="client";connect/endpoints=["tcp/127.0.0.1:7447"]'
+    ZENOH_CONFIG_OVERRIDE: *zenoh_session
+    VOGUI_HOST: ${VOGUI_HOST:-192.168.0.200}
+    ROVER_STOP_NAV: ${ROVER_STOP_NAV:-true}
+    ROVER_STOP_LOCALIZATION: ${ROVER_STOP_LOCALIZATION:-true}
+    NAV_RVIZ: ${NAV_RVIZ:-false}
+    ROVER_FRAME_ALIASES: ${ROVER_FRAME_ALIASES:-false}
 
 # All healthchecks shell out to renee_bringup_utils' wait_for_ros (built into
 # /renee/install by the `builder` service).
@@ -403,6 +450,26 @@ services:
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
              "tf", "robot_map", "robot_odom"]
       start_period: 60s
+  localize-zenoh:
+    <<: *zenoh_real
+    # Real-robot localization: slam_toolbox (localization mode) + map_server on
+    # /map from maps/real_robot_environment_v4, against the ROS 2 rover's
+    # odom/scan/tf over Zenoh. localize_zenoh_entrypoint.sh first stops the
+    # rover's own localization (ROVER_STOP_LOCALIZATION=false to skip) so only
+    # our slam_toolbox publishes robot_map -> robot_odom. Zenoh variant of
+    # `localize-real` (legacy ROS 1 rover via bridge-real) — see
+    # configs/mapper_params_localization_real.yaml.
+    command: /localize_zenoh_entrypoint.sh
+    depends_on:
+      zenoh-router:
+        condition: service_healthy
+      rover-clock-sync:
+        condition: service_started
+    healthcheck:
+      <<: *healthcheck_real
+      test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
+             "tf", "robot_map", "robot_odom"]
+      start_period: 60s
   navigate-sim:
     <<: *simulation
     command: /navigation_entrypoint.sh
@@ -414,6 +481,42 @@ services:
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
              "node", "/robot/bt_navigator"]
       start_period: 60s
+  zenoh-router:
+    <<: *zenoh_real
+    # Local Zenoh router linked router-to-router to the rover's, so local
+    # nodes (Nav2, RViz, ...) discover the rover graph through it and only
+    # subscribed topics cross the wifi.
+    # rmw_zenohd plus a watchdog that restarts it when the link to the rover
+    # router goes zombie (see zenoh_router_entrypoint.sh).
+    command: /zenoh_router_entrypoint.sh
+    environment:
+      <<: *zenoh_real_env
+      # downsampling: /tf leaving this host towards the rover (egress on the
+      # uplink interface only; local clients use loopback and keep the full
+      # rate) is capped at 10 Hz. The UR driver publishes arm TF at ~500 Hz and
+      # rover nodes subscribe to /tf, which saturated the wifi and blocked the
+      # router link ("Unable to push non droppable network message").
+      # access_control: our ROS liveliness tokens (node/topic announcements,
+      # incl. the short-lived healthcheck/CLI nodes) are not sent to the rover:
+      # it does not need our graph (data routing does not use them), and the
+      # churn over wifi to the loaded rover router helped wedge the link.
+      ZENOH_CONFIG_OVERRIDE: 'connect/endpoints=["${VOGUI_ZENOH_ENDPOINT:-tcp/${VOGUI_IP:-192.168.0.200}:7447}"];downsampling=[{interfaces:["${VOGUI_UPLINK_IFACE:-enp0s31f6}"],flows:["egress"],messages:["put"],rules:[{key_expr:"${VOGUI_ROS_DOMAIN_ID:-38}/tf/**",freq:10.0}]}];access_control={enabled:true,default_permission:"allow",rules:[{id:"no_tokens_to_rover",messages:["liveliness_token"],flows:["egress"],permission:"deny",key_exprs:["@ros2_lv/**"]}],subjects:[{id:"rover_link",interfaces:["${VOGUI_UPLINK_IFACE:-enp0s31f6}"]}],policies:[{rules:["no_tokens_to_rover"],subjects:["rover_link"]}]}'
+    restart: unless-stopped
+    healthcheck:
+      <<: *healthcheck_real
+      # Healthy only once rover odom is visible through the router, i.e. the
+      # link to the rover router is up and its graph is discovered. The probe
+      # is a normal (client) session: this service's ZENOH_CONFIG_OVERRIDE is
+      # the router's own config, so swap in the session one for the check.
+      test: ["CMD", "bash", "-c",
+             "ZENOH_CONFIG_OVERRIDE=\"$$ZENOH_SESSION_OVERRIDE\" exec /renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh topic /robot/robotnik_base_control/odom --msg"]
+      start_period: 30s
+  rover-clock-sync:
+    <<: *zenoh_real
+    # Keeps the rover clock (no NTP) within ~20 ms of this host; see
+    # rover_clock_sync.sh. Needs VOGUI_PASSWORD in .env.
+    command: /rover_clock_sync.sh
+    restart: unless-stopped
   navigate-real:
     <<: *simulation
     # Real-robot Nav2: analogous to `navigate-sim` (Gazebo-sim), but depends on
@@ -430,6 +533,30 @@ services:
         condition: service_healthy
     healthcheck:
       <<: *healthcheck_defaults
+      test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
+             "node", "/robot/bt_navigator"]
+      start_period: 60s
+  navigate-zenoh:
+    <<: *zenoh_real
+    # Real-robot Nav2: analogous to `navigate-sim` (Gazebo-sim), but talks to
+    # the ROS 2 rover over Zenoh (zenoh-router). Localization comes from
+    # localize-zenoh (this host's slam_toolbox, robot_map -> robot_odom).
+    # Zenoh variant of `navigate-real` (legacy ROS 1 rover via bridge-real).
+    # navigation_zenoh_entrypoint.sh first stops the rover's own Nav2 (same
+    # node/action names; ROVER_STOP_NAV=false to skip),
+    # then points controller_server/behavior_server at the *_real.yaml configs
+    # (plain Twist cmd_vel on /robot/move_base/cmd_vel into the rover's
+    # twist_mux, use_sim_time: false) — see that entrypoint's comments.
+    command: /navigation_zenoh_entrypoint.sh
+    depends_on:
+      localize-zenoh:
+        condition: service_healthy
+      zenoh-router:
+        condition: service_healthy
+      rover-clock-sync:
+        condition: service_started
+    healthcheck:
+      <<: *healthcheck_real
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
              "node", "/robot/bt_navigator"]
       start_period: 60s
@@ -452,6 +579,38 @@ services:
     command: /ur_real_entrypoint.sh
     healthcheck:
       <<: *healthcheck_defaults
+      test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
+             "action", "/robot/move_action"]
+      start_period: 90s
+  ur-zenoh:
+    <<: *zenoh_real
+    # Zenoh variant of `ur-real` (same ur_real_entrypoint.sh; ROVER_FRAME_ALIASES
+    # false from x-zenoh-real, since the ROS 2 rover publishes those frames).
+    # Runs on Zenoh with the rover graph (domain 38), so RViz/Nav2 see the arm
+    # model (/robot_arm_description), /joint_states and the arm TF.
+    # UR_STATIC_MAP_TF must stay false with the rover running: the rover and
+    # localize-zenoh own robot_map -> ... -> robot_base_footprint.
+    # Real UR arm: ur_robot_driver + MoveIt + RViz (start_moveit_real.launch.py).
+    # Env overrides: UR_TYPE (default ur15), UR_ROBOT_IP (default 192.168.0.101),
+    # UR_REVERSE_IP (this host's wired IP, default 192.168.0.150),
+    # UR_KINEMATICS_FILE (default /renee/<UR_TYPE>_calibration.yaml),
+    # UR_END_EFFECTOR, UR_USE_RVIZ.
+    # Needs the External Control URCap program running on the pendant (host IP
+    # = UR_REVERSE_IP) before trajectories execute.
+    # NOTE: the rover (wifi) and UR (LAN) share 192.168.0.0/24 and ethernet wins
+    # the route; host routes are needed or the rover goes unreachable:
+    #   sudo ip route add 192.168.0.200/32 dev wlp0s20f3 src 192.168.0.199
+    #   sudo ip route add 192.168.0.101/32 dev enp0s31f6 src 192.168.0.150
+    # Standalone: no rover/navigation dependency. The entrypoint publishes a
+    # static robot_map (identity) + the rover's fixed footprint->chassis chain
+    # for MoveIt (UR_STATIC_MAP_TF=false if the rover stack runs alongside).
+    command: /ur_real_entrypoint.sh
+    depends_on:
+      # Zenoh client of the local router (see x-zenoh-real).
+      zenoh-router:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck_real
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
              "action", "/robot/move_action"]
       start_period: 90s
@@ -509,6 +668,21 @@ services:
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
              "topic", "/bt_task_status"]
       start_period: 30s
+  # Real-robot (ROS 2 rover over Zenoh) variant of `bt`: MoveIt from ur-zenoh,
+  # navigation from navigate-zenoh.
+  bt-zenoh:
+    <<: *zenoh_real
+    command: /bt_entrypoint.sh
+    depends_on:
+      ur-zenoh:
+        condition: service_healthy
+      navigate-zenoh:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck_real
+      test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
+             "topic", "/bt_task_status"]
+      start_period: 30s
   builder:
     <<: *simulation
     command: /build_pkgs.sh
@@ -516,6 +690,24 @@ services:
     <<: *simulation
     command: bash
     depends_on:
+      jetson-ssh-setup:
+        condition: service_completed_successfully
+        required: false
+      jetson-code-sync:
+        condition: service_completed_successfully
+        required: false
+      jetson-camera-tunnel:
+        condition: service_started
+        required: false
+  # Real-robot (ROS 2 rover over Zenoh) variant of `ros_terminal`: a shell inside
+  # the Zenoh/rover graph (domain 38), e.g. `docker compose run --rm ros-terminal-zenoh`.
+  ros-terminal-zenoh:
+    <<: *zenoh_real
+    command: bash
+    depends_on:
+      # Zenoh client of the local router (see x-zenoh-real).
+      zenoh-router:
+        condition: service_healthy
       jetson-ssh-setup:
         condition: service_completed_successfully
         required: false
@@ -561,10 +753,36 @@ services:
       jetson-camera-tunnel:
         condition: service_started
         required: false
+  # Real-robot (ROS 2 rover over Zenoh) variant of `wrist-calibration`; same
+  # WCC_ARGS and no compose dependency on the arm servers / camera-server.
+  wrist-calibration-zenoh:
+    <<: *zenoh_real
+    command: /wrist_calibration_entrypoint.sh calibrate ${WCC_ARGS:-}
+    depends_on:
+      # Zenoh client of the local router (see x-zenoh-real).
+      zenoh-router:
+        condition: service_healthy
+      jetson-ssh-setup:
+        condition: service_completed_successfully
+        required: false
+      jetson-code-sync:
+        condition: service_completed_successfully
+        required: false
+      jetson-camera-tunnel:
+        condition: service_started
+        required: false
   # Publishes robot_arm_tool0 -> wrist_camera_calibrated_optical_frame from the saved calibration.
   wrist-calibration-tf:
     <<: *simulation
     command: /wrist_calibration_entrypoint.sh tf ${WCC_ARGS:-}
+  # Real-robot (ROS 2 rover over Zenoh) variant of `wrist-calibration-tf`.
+  wrist-calibration-tf-zenoh:
+    <<: *zenoh_real
+    command: /wrist_calibration_entrypoint.sh tf ${WCC_ARGS:-}
+    depends_on:
+      # Zenoh client of the local router (see x-zenoh-real).
+      zenoh-router:
+        condition: service_healthy
   wrist-calibration-mock:
     <<: *simulation
     command: /wrist_calibration_entrypoint.sh mock ${WCC_ARGS:-}
@@ -589,12 +807,43 @@ services:
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
              "action", "/capture_camera_frames"]
       start_period: 60s
+  # Real-robot (ROS 2 rover over Zenoh) variant of `camera-server`; needs the same
+  # Jetson link.
+  camera-server-zenoh:
+    <<: *zenoh_real
+    command: /camera_server_entrypoint.sh
+    depends_on:
+      # Zenoh client of the local router (see x-zenoh-real).
+      zenoh-router:
+        condition: service_healthy
+      jetson-ssh-setup:
+        condition: service_completed_successfully
+        required: false
+      jetson-code-sync:
+        condition: service_completed_successfully
+        required: false
+      jetson-camera-tunnel:
+        condition: service_started
+        required: false
+    healthcheck:
+      <<: *healthcheck_real
+      test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
+             "action", "/capture_camera_frames"]
+      start_period: 60s
   # RViz with the "Calibration Status" panel (live state, stage, progress, next target), the robot, the
   # planning scene (desk slab) and the planned / next-target views. Separate RViz instance: the robot's own
   # RViz (ur-real) is not touched. Needs DISPLAY.
   wrist-calibration-rviz:
     <<: *simulation
     command: /wrist_calibration_entrypoint.sh rviz ${WCC_ARGS:-}
+  # Real-robot (ROS 2 rover over Zenoh) variant of `wrist-calibration-rviz`.
+  wrist-calibration-rviz-zenoh:
+    <<: *zenoh_real
+    command: /wrist_calibration_entrypoint.sh rviz ${WCC_ARGS:-}
+    depends_on:
+      # Zenoh client of the local router (see x-zenoh-real).
+      zenoh-router:
+        condition: service_healthy
   vision-screw-pose:
     <<: *vision
     profiles: ["vision"]
