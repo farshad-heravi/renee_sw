@@ -29,7 +29,11 @@ rover_stop_screen_or_exit localization localization_complete.launch.py localize_
 # renee_bringup_utils/scan_footprint_filter.py.
 scan_footprint_filter --ros-args -r __node:=front_scan_footprint_filter \
     -r scan_in:=/robot/front_laser/scan -r scan_out:=/robot/front_laser/scan_filtered &
-ros2 run rviz2 rviz2 -d $RENEE_SRC_PATH/configs/slam_real.rviz &
+# slam_zenoh.rviz: slam_real.rviz with the RobotModel on /robot_description
+# (base + arm + tool changer v3 rack + mounting plate, latched by ur-zenoh's
+# real_rsp.launch.py) instead of /rover_description, which nothing publishes
+# on the ROS 2 rover; the model appears once ur-zenoh is up.
+ros2 run rviz2 rviz2 -d $RENEE_SRC_PATH/configs/slam_zenoh.rviz &
 # slam_toolbox localizes (robot_map -> robot_odom) but its live, re-rendered
 # map goes to /slam_map; map_server serves the fixed maps/${REAL_MAP}.yaml on
 # /map for Nav2's static layer (same launch as the Gazebo-sim `localize-sim`,

@@ -37,7 +37,7 @@ rover_stop_screen_or_exit navigation navigation_complete.launch.py navigate_zeno
 # self-hits the same way localize-zenoh does for the front laser.
 scan_footprint_filter --ros-args -r __node:=rear_scan_footprint_filter \
     -r scan_in:=/robot/rear_laser/scan -r scan_out:=/robot/rear_laser/scan_filtered &
-# No RViz here: the navigation RViz (slam_real.rviz) is opened by localize-zenoh.
+# No RViz here: the navigation RViz (slam_zenoh.rviz) is opened by localize-zenoh.
 ros2 launch renee_rbvogui_navigation navigation.launch.py use_sim:=false robot_id:=robot \
     controller_config:=$RENEE_SRC_PATH/renee_rbvogui_navigation/config/controller_server_zenoh.yaml \
     planner_config:=$RENEE_SRC_PATH/renee_rbvogui_navigation/config/planner_server_real.yaml \
