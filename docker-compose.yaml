@@ -114,6 +114,8 @@ x-gazebo-simulation: &simulation
     - ./zenoh/rover_clock_sync.sh:/rover_clock_sync.sh:ro
     - ./zenoh/zenoh_router_entrypoint.sh:/zenoh_router_entrypoint.sh:ro
     - ./zenoh/rover_screen_stop.sh:/rover_screen_stop.sh:ro
+    - ./zenoh/tool_scene_entrypoint.sh:/tool_scene_entrypoint.sh:ro
+    - ./zenoh/tool_console_entrypoint.sh:/tool_console_entrypoint.sh:ro
 
 x-healthcheck-defaults: &healthcheck_defaults
   interval: 5s
@@ -653,6 +655,47 @@ services:
       <<: *healthcheck_defaults
       test: ["CMD-SHELL", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_motion_plan && /renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_joint_motion_plan"]
       start_period: 300s
+  # Real-robot (ROS 2 rover over Zenoh) variant of `arm-action-servers`: MoveIt from ur-zenoh. Plans are
+  # previewed in RViz (/robot/display_planned_path) and executed only after the operator approves:
+  #   ros2 topic pub --once /arm_motion_confirm std_msgs/msg/Bool "{data: true}"
+  # (ARM_REQUIRE_CONFIRMATION=false disables the gate).
+  arm-action-servers-zenoh:
+    <<: *zenoh_real
+    command: /arm_action_servers_entrypoint.sh
+    environment:
+      <<: *zenoh_real_env
+      ARM_ACTION_SERVERS_SIM_TIME: "false"
+      ARM_REQUIRE_CONFIRMATION: ${ARM_REQUIRE_CONFIRMATION:-true}
+      # ur-zenoh (ros2_rover:=true): base+arm model on /robot_description, SRDF on
+      # /robot_description_semantic; /robot/robot_description is the rover's base only.
+      ARM_ROBOT_DESCRIPTION_TOPIC: /robot_description
+    depends_on:
+      ur-zenoh:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck_real
+      test: ["CMD-SHELL", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_motion_plan && /renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_joint_motion_plan"]
+      start_period: 300s
+  # Real-robot tool scene manager: same API as the sim tool_manager (/robot/attach_tool/<name>,
+  # /robot/detach_tool/<name>, status topics) but only updates the MoveIt planning scene (the cam lock
+  # is passive). Needs UR_END_EFFECTOR=none on ur-zenoh. Config: renee_action_servers/config/tool_scene_real.yaml.
+  tool-scene-zenoh:
+    <<: *zenoh_real
+    command: /tool_scene_entrypoint.sh
+    depends_on:
+      ur-zenoh:
+        condition: service_healthy
+  # Web test console for tool changing (campetella_sim/scripts/tool_console.py): state of each clamp
+  # tool, can_attach/can_detach checks, runs the tool_exchange BT, approve/reject/STOP. Host network:
+  # open http://<host>:8092. Build the frontend first (npm install && npm run build in campetella_sim/web).
+  tool-console-zenoh:
+    <<: *zenoh_real
+    command: /tool_console_entrypoint.sh
+    depends_on:
+      tool-scene-zenoh:
+        condition: service_started
+      arm-action-servers-zenoh:
+        condition: service_healthy
   bt:
     <<: *simulation
     command: /bt_entrypoint.sh
@@ -673,11 +716,19 @@ services:
   bt-zenoh:
     <<: *zenoh_real
     command: /bt_entrypoint.sh
+    environment:
+      <<: *zenoh_real_env
+      BT_USE_SIM_TIME: "false"
+      BT_FILE: ${BT_FILE:-tool_changeing_v2.xml}
     depends_on:
       ur-zenoh:
         condition: service_healthy
       navigate-zenoh:
         condition: service_healthy
+      arm-action-servers-zenoh:
+        condition: service_healthy
+      tool-scene-zenoh:
+        condition: service_started
     healthcheck:
       <<: *healthcheck_real
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
