@@ -22,6 +22,8 @@ source install/setup.bash
 # timeouts, since every message goes through the Zenoh router (see that file).
 # Plus a collision_monitor between Nav2 and move_base/cmd_vel (the rover's own
 # safety lasers/PLC are not active — see collision_monitor_real.yaml).
+# NAV_MOTION_MODEL: omni (default; MPPI Omni + SmacPlanner2D, turns in place) or ackermann
+# (MPPI Ackermann + Hybrid-A* Reeds-Shepp, car-like, *_ackermann.yaml configs).
 # COLLISION_MODE picks the lasers it uses: both (default) | front | rear | none;
 # switch at runtime with `ros2 run renee_rbvogui_navigation collision_mode <mode>`.
 
@@ -37,10 +39,22 @@ rover_stop_screen_or_exit navigation navigation_complete.launch.py navigate_zeno
 # self-hits the same way localize-zenoh does for the front laser.
 scan_footprint_filter --ros-args -r __node:=rear_scan_footprint_filter \
     -r scan_in:=/robot/rear_laser/scan -r scan_out:=/robot/rear_laser/scan_filtered &
+case "${NAV_MOTION_MODEL:-omni}" in
+  omni)
+    controller_yaml=controller_server_zenoh.yaml
+    planner_yaml=planner_server_zenoh.yaml ;;
+  ackermann)
+    controller_yaml=controller_server_zenoh_ackermann.yaml
+    planner_yaml=planner_server_real_ackermann.yaml ;;
+  *)
+    echo "[navigate-zenoh] NAV_MOTION_MODEL must be omni or ackermann, got '${NAV_MOTION_MODEL}'" >&2
+    exit 1 ;;
+esac
+echo "[navigate-zenoh] motion model ${NAV_MOTION_MODEL:-omni}: $controller_yaml, $planner_yaml"
 # No RViz here: the navigation RViz (slam_zenoh.rviz) is opened by localize-zenoh.
 ros2 launch renee_rbvogui_navigation navigation.launch.py use_sim:=false robot_id:=robot \
-    controller_config:=$RENEE_SRC_PATH/renee_rbvogui_navigation/config/controller_server_zenoh.yaml \
-    planner_config:=$RENEE_SRC_PATH/renee_rbvogui_navigation/config/planner_server_real.yaml \
+    controller_config:=$RENEE_SRC_PATH/renee_rbvogui_navigation/config/$controller_yaml \
+    planner_config:=$RENEE_SRC_PATH/renee_rbvogui_navigation/config/$planner_yaml \
     bt_nav_to_pose_xml:=$RENEE_SRC_PATH/renee_rbvogui_navigation/config/behavior_trees/navigate_to_pose_real.xml \
     bt_navigator_config:=$RENEE_SRC_PATH/renee_rbvogui_navigation/config/bt_navigator_zenoh.yaml \
     bond_timeout:=${NAV_BOND_TIMEOUT:-10.0} \

@@ -116,6 +116,10 @@ x-gazebo-simulation: &simulation
     - ./zenoh/rover_screen_stop.sh:/rover_screen_stop.sh:ro
     - ./zenoh/tool_scene_entrypoint.sh:/tool_scene_entrypoint.sh:ro
     - ./zenoh/tool_console_entrypoint.sh:/tool_console_entrypoint.sh:ro
+    - ./zenoh/campetella_zenoh_entrypoint.sh:/campetella_zenoh_entrypoint.sh:ro
+    - ./zenoh/scan_markers_entrypoint.sh:/scan_markers_entrypoint.sh:ro
+    - ./zenoh/bt_zenoh_entrypoint.sh:/bt_zenoh_entrypoint.sh:ro
+    - ./zenoh/scan_generator_entrypoint.sh:/scan_generator_entrypoint.sh:ro
 
 x-healthcheck-defaults: &healthcheck_defaults
   interval: 5s
@@ -126,10 +130,17 @@ x-healthcheck-defaults: &healthcheck_defaults
   retries: 3
 
 # Real-robot (Zenoh) services: every healthcheck run creates a ROS node whose
-# discovery traffic goes through the router, so probe less often than in sim.
+# discovery traffic goes through the router. Each new session makes the local router
+# push the whole graph to it, which stalls its link to the rover (measured 2026-10-23:
+# the rover link backed up 0.2-1.3 s, 32% of the time with a probe running vs 14%
+# without, and the collision monitor stopped the base on stale scans). So probe every
+# start_interval only during start_period (keeps `up --wait` fast), then every 5 min.
+# Services may override start_period; a crash is now noticed minutes later.
 x-healthcheck-real: &healthcheck_real
   <<: *healthcheck_defaults
-  interval: 30s
+  interval: 300s
+  start_period: 60s
+  start_interval: 5s
 
 # Real-robot services that talk to the ROS 2 RB-Vogui. The rover runs Jazzy on
 # rmw_zenoh_cpp (ROS_DOMAIN_ID 38) with its Zenoh router on tcp/<rover>:7447.
@@ -162,6 +173,9 @@ x-zenoh-real: &zenoh_real
     ZENOH_CONFIG_OVERRIDE: *zenoh_session
     VOGUI_HOST: ${VOGUI_HOST:-192.168.0.200}
     ROVER_STOP_NAV: ${ROVER_STOP_NAV:-true}
+    # navigate-zenoh: omni (MPPI Omni, turns in place) or ackermann (car-like, Hybrid-A* Reeds-Shepp:
+    # 0.8 m turning radius, backs up for tight heading changes).
+    NAV_MOTION_MODEL: ${NAV_MOTION_MODEL:-omni}
     ROVER_STOP_LOCALIZATION: ${ROVER_STOP_LOCALIZATION:-true}
     ROVER_FRAME_ALIASES: ${ROVER_FRAME_ALIASES:-false}
     UR_ROS2_ROVER: "true"
@@ -502,7 +516,16 @@ services:
       # incl. the short-lived healthcheck/CLI nodes) are not sent to the rover:
       # it does not need our graph (data routing does not use them), and the
       # churn over wifi to the loaded rover router helped wedge the link.
-      ZENOH_CONFIG_OVERRIDE: 'connect/endpoints=["${VOGUI_ZENOH_ENDPOINT:-tcp/${VOGUI_IP:-192.168.0.200}:7447}"];downsampling=[{interfaces:["${VOGUI_UPLINK_IFACE:-enp0s31f6}"],flows:["egress"],messages:["put"],rules:[{key_expr:"${VOGUI_ROS_DOMAIN_ID:-38}/tf/**",freq:10.0}]}];access_control={enabled:true,default_permission:"allow",rules:[{id:"no_tokens_to_rover",messages:["liveliness_token"],flows:["egress"],permission:"deny",key_exprs:["@ros2_lv/**"]}],subjects:[{id:"rover_link",interfaces:["${VOGUI_UPLINK_IFACE:-enp0s31f6}"]}],policies:[{rules:["no_tokens_to_rover"],subjects:["rover_link"]}]}'
+      # Nor are our costmaps and /map (visualization only for the rover, whose
+      # Nav2/AMCL are stopped): an RViz on the rover PC subscribed to
+      # /robot/local_costmap/costmap (~500 KB/s) saturated the uplink and
+      # stalled the rover's scans/odom by seconds. Local nodes are unaffected.
+      # queue/size/data: 16 batches (max; default 2) to absorb wifi bursts.
+      # block/wait_before_close: 30 s (default 5 s). Teltonika wifi latency spikes
+      # (0.5-1.8 s for 10-20 s) made the 5 s limit close the rover session, and
+      # the router then stayed stuck pushing to the closed transport.
+      ZENOH_WATCHDOG_FAILURES: ${ZENOH_WATCHDOG_FAILURES:-3}
+      ZENOH_CONFIG_OVERRIDE: 'transport/link/tx/queue/size/data=16;transport/link/tx/queue/congestion_control/block/wait_before_close=30000000;connect/endpoints=["${VOGUI_ZENOH_ENDPOINT:-tcp/${VOGUI_IP:-192.168.0.200}:7447}"];downsampling=[{interfaces:["${VOGUI_UPLINK_IFACE:-enp0s31f6}"],flows:["egress"],messages:["put"],rules:[{key_expr:"${VOGUI_ROS_DOMAIN_ID:-38}/tf/**",freq:10.0}]}];access_control={enabled:true,default_permission:"allow",rules:[{id:"no_tokens_to_rover",messages:["liveliness_token"],flows:["egress"],permission:"deny",key_exprs:["@ros2_lv/**"]},{id:"no_maps_to_rover",messages:["put"],flows:["egress"],permission:"deny",key_exprs:["${VOGUI_ROS_DOMAIN_ID:-38}/robot/local_costmap/**","${VOGUI_ROS_DOMAIN_ID:-38}/robot/global_costmap/**","${VOGUI_ROS_DOMAIN_ID:-38}/map/**"]}],subjects:[{id:"rover_link",interfaces:["${VOGUI_UPLINK_IFACE:-enp0s31f6}"]}],policies:[{rules:["no_tokens_to_rover","no_maps_to_rover"],subjects:["rover_link"]}]}'
     restart: unless-stopped
     healthcheck:
       <<: *healthcheck_real
@@ -658,7 +681,8 @@ services:
   # Real-robot (ROS 2 rover over Zenoh) variant of `arm-action-servers`: MoveIt from ur-zenoh. Plans are
   # previewed in RViz (/robot/display_planned_path) and executed only after the operator approves:
   #   ros2 topic pub --once /arm_motion_confirm std_msgs/msg/Bool "{data: true}"
-  # (ARM_REQUIRE_CONFIRMATION=false disables the gate).
+  # (ARM_REQUIRE_CONFIRMATION=false disables the gate). Also serves /camera_placement
+  # (ARM_START_CAMERA_PLACEMENT=false to skip it).
   arm-action-servers-zenoh:
     <<: *zenoh_real
     command: /arm_action_servers_entrypoint.sh
@@ -669,12 +693,16 @@ services:
       # ur-zenoh (ros2_rover:=true): base+arm model on /robot_description, SRDF on
       # /robot_description_semantic; /robot/robot_description is the rover's base only.
       ARM_ROBOT_DESCRIPTION_TOPIC: /robot_description
+      ARM_START_CAMERA_PLACEMENT: ${ARM_START_CAMERA_PLACEMENT:-true}
+      # ur-zenoh publishes base+arm on /robot_description and the UR driver joint states on /joint_states.
+      CAMERA_PLACEMENT_DESCRIPTION_TOPIC: /robot_description
+      CAMERA_PLACEMENT_JOINT_STATES_TOPIC: /joint_states
     depends_on:
       ur-zenoh:
         condition: service_healthy
     healthcheck:
       <<: *healthcheck_real
-      test: ["CMD-SHELL", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_motion_plan && /renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_joint_motion_plan"]
+      test: ["CMD-SHELL", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_motion_plan && /renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_joint_motion_plan && /renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /camera_placement"]
       start_period: 300s
   # Real-robot tool scene manager: same API as the sim tool_manager (/robot/attach_tool/<name>,
   # /robot/detach_tool/<name>, status topics) but only updates the MoveIt planning scene (the cam lock
@@ -711,15 +739,80 @@ services:
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
              "topic", "/bt_task_status"]
       start_period: 30s
-  # Real-robot (ROS 2 rover over Zenoh) variant of `bt`: MoveIt from ur-zenoh,
-  # navigation from navigate-zenoh.
-  bt-zenoh:
+  # Campetella CAD as a reference on the real robot (no Gazebo): /campetella_robot_description and
+  # TF robot_map -> campetella_base_link for the scan generators and RViz.
+  #   docker compose up campetella-zenoh
+  # Pose in robot_map: CAMPETELLA_X/Y/Z/YAW (defaults: fitted to map real_robot_environment_v4, see entrypoint).
+  campetella-zenoh:
     <<: *zenoh_real
-    command: /bt_entrypoint.sh
+    command: /campetella_zenoh_entrypoint.sh
     environment:
       <<: *zenoh_real_env
-      BT_USE_SIM_TIME: "false"
+      # Empty: the entrypoint default. Listed so the host values reach the container.
+      CAMPETELLA_X: ${CAMPETELLA_X:-}
+      CAMPETELLA_Y: ${CAMPETELLA_Y:-}
+      CAMPETELLA_Z: ${CAMPETELLA_Z:-}
+      CAMPETELLA_YAW: ${CAMPETELLA_YAW:-}
+    depends_on:
+      zenoh-router:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck_real
+      test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
+             "topic", "/campetella_robot_description"]
+      start_period: 30s
+  # RViz markers (/scan_trajectory/markers) of any scan trajectory published on /scan_trajectory by
+  # any generator. SCAN_MARKERS_TRAJECTORY_FILE=<yaml> preloads one.
+  scan-markers-zenoh:
+    <<: *zenoh_real
+    command: /scan_markers_entrypoint.sh
+    depends_on:
+      zenoh-router:
+        condition: service_healthy
+  # Scan-pose generator (never moves the robot): serves /generate_scan_poses, publishes the latched
+  # /scan_trajectory. Needs campetella-zenoh; the real experiments validate poses with /camera_placement
+  # (start arm-action-servers-zenoh first).
+  #   SCAN_EXPERIMENT=mapping_real_v3 SCAN_RUN_ON_START=true docker compose up scan-generator-zenoh
+  # Needs the image rebuilt once (open3d): docker compose build zenoh-router (all x-zenoh-real
+  # services share renee-zenoh:jazzy, built from the x-zenoh-real build section).
+  scan-generator-zenoh:
+    <<: *zenoh_real
+    command: /scan_generator_entrypoint.sh
+    environment:
+      <<: *zenoh_real_env
+      SCAN_EXPERIMENT: ${SCAN_EXPERIMENT:-mapping_real_v3}
+      SCAN_RUN_ON_START: ${SCAN_RUN_ON_START:-false}
+    depends_on:
+      campetella-zenoh:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck_real
+      test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
+             "action", "/generate_scan_poses"]
+      start_period: 60s
+  # Real-robot (ROS 2 rover over Zenoh) variant of `bt`: MoveIt from ur-zenoh, navigation from
+  # navigate-zenoh. Runs renee_bt_node directly (zenoh/bt_zenoh_entrypoint.sh) so any tree can be tested:
+  #   BT_FILE=execute_scan_trajectory.xml BT_CAPTURE_SESSION_DIR=/renee/src/renee_sw/data/scan_sessions/test1 docker compose up bt-zenoh
+  #   BT_FILE=tool_exchange.xml BT_BLACKBOARD="operation=pick;clamp=3" docker compose up bt-zenoh
+  # BT_FILE is a name in renee_behavior_tree/behavior_tree/ or an absolute path. The scan trees also need
+  # camera-server-zenoh (+ the Jetson camera link), campetella-zenoh and a generator publishing
+  # /scan_trajectory (or BT_SCAN_TRAJECTORY_FILE).
+  bt-zenoh:
+    <<: *zenoh_real
+    command: /bt_zenoh_entrypoint.sh
+    environment:
+      <<: *zenoh_real_env
       BT_FILE: ${BT_FILE:-tool_changeing_v2.xml}
+      BT_SCAN_TRAJECTORY_FILE: ${BT_SCAN_TRAJECTORY_FILE:-}
+      BT_CAPTURE_SESSION_DIR: ${BT_CAPTURE_SESSION_DIR:-}
+      BT_CAPTURE_SOURCE: ${BT_CAPTURE_SOURCE:-action}
+      BT_BLACKBOARD: ${BT_BLACKBOARD:-}
+      BT_GRIPPER_CONFIG: ${BT_GRIPPER_CONFIG:-}
+      BT_IO_CONFIG: ${BT_IO_CONFIG:-}
+      BT_TOOL_OBJECTS_CONFIG: ${BT_TOOL_OBJECTS_CONFIG:-}
+      BT_STATIC_FRAMES_CONFIG: ${BT_STATIC_FRAMES_CONFIG:-}
+      BT_LOAD_TOOL_OBJECTS: ${BT_LOAD_TOOL_OBJECTS:-false}
+      BT_EXTRA_ARGS: ${BT_EXTRA_ARGS:-}
     depends_on:
       ur-zenoh:
         condition: service_healthy
