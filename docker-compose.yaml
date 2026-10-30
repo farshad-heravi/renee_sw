@@ -704,9 +704,10 @@ services:
       <<: *healthcheck_real
       test: ["CMD-SHELL", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_motion_plan && /renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_joint_motion_plan && /renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /camera_placement"]
       start_period: 300s
-  # Real-robot tool scene manager: same API as the sim tool_manager (/robot/attach_tool/<name>,
-  # /robot/detach_tool/<name>, status topics) but only updates the MoveIt planning scene (the cam lock
-  # is passive). Needs UR_END_EFFECTOR=none on ur-zenoh. Config: renee_action_servers/config/tool_scene_real.yaml.
+  # Real-robot tool handler (renee_action_servers tool_scene.launch.py): exposes
+  # /robot/{attach,detach,can_attach,can_detach}_tool/<name> (attach/detach block until done) and
+  # /robot/tools/state. It only updates the MoveIt planning scene (the cam lock is passive); no
+  # tool_manager. Needs UR_END_EFFECTOR=none on ur-zenoh. Config: renee_action_servers/config/tool_scene_real.yaml.
   tool-scene-zenoh:
     <<: *zenoh_real
     command: /tool_scene_entrypoint.sh

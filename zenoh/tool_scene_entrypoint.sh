@@ -1,36 +1,18 @@
 #!/bin/bash
-# Real-robot tool changer (`tool-scene-zenoh` service): the tool_scene_manager.py backend
-# (renee_action_servers/config/tool_scene_real.yaml), which emulates the Gazebo DetachableJoint
-# plugin, plus campetella_sim's tool_manager (mobile_manipulator_rbvogui_plus_moveit_config/
-# config/tool_manager_tools_real.yaml) in the same container. If either exits, the other is
-# stopped and the script exits non-zero. A script, not a `bash -c` compose command:
-# the image's ros_entrypoint.sh eval's the command, which splits `bash -c "a && b"`.
+# Real-robot tool handler (`tool-scene-zenoh` service): renee_action_servers tool_scene.launch.py
+# starts the handler (config/tool_scene_real.yaml: services /robot/{attach,detach,can_attach,
+# can_detach}_tool/<tool>, /robot/tools/state, planning scene, tool TFs) and the RViz models of
+# TOOL_SCENE_MODELS (default "rg6_tool suction_cup"; space separated, empty = none). It must list
+# every tool with use_model: true in tool_scene_real.yaml. rg6_tool's fingers follow
+# GRIPPER_JOINT_STATES (default /rg6/joint_states, gripper-zenoh). campetella_sim's tool_manager is
+# not used on the real robot. A script, not a `bash -c` compose command: the image's
+# ros_entrypoint.sh eval's the command.
 #
 # Author: Alexis Fraudita (alexis.fraudita@iit.it)
 set -e
 cd /renee
 source install/setup.bash
 
-ros2 run renee_action_servers tool_scene_manager.py --ros-args \
-    --params-file "$(ros2 pkg prefix renee_action_servers)/share/renee_action_servers/config/tool_scene_real.yaml" &
-backend_pid=$!
-ros2 run campetella_sim tool_manager --ros-args \
-    --params-file "$(ros2 pkg prefix renee_rbvogui_plus_moveit_config)/share/renee_rbvogui_plus_moveit_config/config/tool_manager_tools_real.yaml" &
-manager_pid=$!
-
-stop_all() {
-    # TERM, not INT: background jobs of a non-interactive shell ignore SIGINT.
-    kill -TERM "$backend_pid" "$manager_pid" 2>/dev/null || true
-    wait "$backend_pid" "$manager_pid" 2>/dev/null || true
-}
-trap 'stop_all; exit 143' TERM INT
-
-# Returns as soon as one child exits.
-set +e
-wait -n "$backend_pid" "$manager_pid"
-code=$?
-set -e
-echo "[tool_scene_entrypoint] a process exited (code $code); stopping the other" >&2
-stop_all
-[ "$code" -eq 0 ] && code=1
-exit "$code"
+exec ros2 launch renee_action_servers tool_scene.launch.py \
+    tool_models:="${TOOL_SCENE_MODELS-rg6_tool suction_cup}" \
+    gripper_joint_states:="${GRIPPER_JOINT_STATES:-/rg6/joint_states}"
