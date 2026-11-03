@@ -3,7 +3,8 @@
 # latched /scan_trajectory, so any generator's result replaces the markers; output topic
 # /scan_trajectory/markers (MarkerArray, Durability Transient Local in RViz).
 # SCAN_MARKERS_STYLE (default axes): axes / arrow. SCAN_MARKERS_LOOK_AT (default true): draw look-at lines.
-# SCAN_MARKERS_TRAJECTORY_FILE (default empty): trajectory YAML to preload.
+# SCAN_MARKERS_TRAJECTORY_FILE (default empty): trajectory YAML to preload (absolute path,
+# e.g. /renee/src/renee_sw/renee_trajectory_generation/config/trajectories/<date>/<run>/trajectory.yaml).
 #
 # Author: Alexis Fraudita (alexis.fraudita@iit.it)
 set -e

@@ -790,10 +790,15 @@ services:
              "topic", "/campetella_robot_description"]
       start_period: 30s
   # RViz markers (/scan_trajectory/markers) of any scan trajectory published on /scan_trajectory by
-  # any generator. SCAN_MARKERS_TRAJECTORY_FILE=<yaml> preloads one.
+  # any generator. SCAN_MARKERS_TRAJECTORY_FILE=<.../trajectories/<date>/<run>/trajectory.yaml> preloads one.
   scan-markers-zenoh:
     <<: *zenoh_real
     command: /scan_markers_entrypoint.sh
+    environment:
+      <<: *zenoh_real_env
+      SCAN_MARKERS_TRAJECTORY_FILE: ${SCAN_MARKERS_TRAJECTORY_FILE:-}
+      SCAN_MARKERS_STYLE: ${SCAN_MARKERS_STYLE:-axes}
+      SCAN_MARKERS_LOOK_AT: ${SCAN_MARKERS_LOOK_AT:-true}
     depends_on:
       zenoh-router:
         condition: service_healthy
@@ -801,6 +806,8 @@ services:
   # /scan_trajectory. Needs campetella-zenoh; the real experiments validate poses with /camera_placement
   # (start arm-action-servers-zenoh first).
   #   SCAN_EXPERIMENT=mapping_real_v3 SCAN_RUN_ON_START=true docker compose up scan-generator-zenoh
+  # Also serves the scan viewer on http://localhost:8091 (SCAN_VIEWER=false to skip it)
+  # and /generate_trajectory (SCAN_GENERIC_GENERATOR=false to skip it), used by the viewer's Generate panel.
   # Needs the image rebuilt once (open3d): docker compose build zenoh-router (all x-zenoh-real
   # services share renee-zenoh:jazzy, built from the x-zenoh-real build section).
   scan-generator-zenoh:
@@ -810,6 +817,10 @@ services:
       <<: *zenoh_real_env
       SCAN_EXPERIMENT: ${SCAN_EXPERIMENT:-mapping_real_v3}
       SCAN_RUN_ON_START: ${SCAN_RUN_ON_START:-false}
+      SCAN_VIEWER: ${SCAN_VIEWER:-true}               # web viewer on http://localhost:${SCAN_VIEWER_PORT}
+      SCAN_GENERIC_GENERATOR: ${SCAN_GENERIC_GENERATOR:-true}   # trajectory_generator_node (/generate_trajectory)
+      SCAN_VIEWER_PORT: ${SCAN_VIEWER_PORT:-8091}
+      SCAN_VIEWER_ROSBRIDGE_PORT: ${SCAN_VIEWER_ROSBRIDGE_PORT:-9090}
     depends_on:
       campetella-zenoh:
         condition: service_healthy
