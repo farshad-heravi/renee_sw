@@ -88,7 +88,7 @@
 [submodule "renee_perception"]
 	path = renee_perception
 	url = git@gitlab.iit.it:ndf001/RENEE/renee_perception.git
-	branch = feat/camera_link_service
+	branch = main
 [submodule "vogui_ros1_ros2_bridge"]
 	path = vogui_ros1_ros2_bridge
 	url = git@gitlab.iit.it:ndf001/RENEE/vogui_ros1_ros2_bridge.git
