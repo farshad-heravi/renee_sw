@@ -1,7 +1,8 @@
 # Sim image plus rmw_zenoh_cpp, sshpass and ssh, for the services
 # that talk to the ROS 2 RB-Vogui over Zenoh (zenoh-router,
 # rover-clock-sync, navigate-zenoh, ...). Tagged renee-zenoh:jazzy.
-# Also open3d for scan-generator-zenoh (numpy stays < 2: ROS packages use apt NumPy 1.26).
+# Also open3d for scan-generator-zenoh (numpy stays < 2: ROS packages use apt NumPy 1.26),
+# and pymodbus 3.9.x for gripper-zenoh (onrobot-ros2 uses the `slave=` keyword, renamed later).
 #
 # Author: Alexis Fraudita (alexis.fraudita@iit.it)
 FROM farshadnh/fnh_robotnik_sim:latest
@@ -14,5 +15,5 @@ RUN apt-get update \
 # psutil first with --ignore-installed: open3d's deps upgrade it, and pip cannot uninstall the
 # Debian copy (no RECORD file).
 RUN pip install --no-cache-dir --break-system-packages --ignore-installed psutil \
- && pip install --no-cache-dir --break-system-packages "open3d>=0.19" "numpy<2"
+ && pip install --no-cache-dir --break-system-packages "open3d>=0.19" "numpy<2" "pymodbus==3.9.2"
 USER robot

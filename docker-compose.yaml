@@ -120,6 +120,7 @@ x-gazebo-simulation: &simulation
     - ./zenoh/scan_markers_entrypoint.sh:/scan_markers_entrypoint.sh:ro
     - ./zenoh/bt_zenoh_entrypoint.sh:/bt_zenoh_entrypoint.sh:ro
     - ./zenoh/scan_generator_entrypoint.sh:/scan_generator_entrypoint.sh:ro
+    - ./zenoh/gripper_zenoh_entrypoint.sh:/gripper_zenoh_entrypoint.sh:ro
 
 x-healthcheck-defaults: &healthcheck_defaults
   interval: 5s
@@ -725,6 +726,32 @@ services:
         condition: service_started
       arm-action-servers-zenoh:
         condition: service_healthy
+  # Real-robot OnRobot RG6 driver (onrobot-ros2, Modbus TCP to the Compute Box): GripperCommand action
+  # /rg6_controller for the BT Control2FGripper node. Box address from GRIPPER_IP/GRIPPER_PORT;
+  # GRIPPER_TUNNEL=true reaches it through a temporary ssh tunnel via the rover (box on the Teltonika
+  # LAN outside 192.168.0.0/24). See zenoh/gripper_zenoh_entrypoint.sh and .env.example.
+  gripper-zenoh:
+    <<: *zenoh_real
+    command: /gripper_zenoh_entrypoint.sh
+    environment:
+      <<: *zenoh_real_env
+      # Passed explicitly so shell overrides (`GRIPPER_TUNNEL=true docker compose up ...`) reach the
+      # container, not only values from .env.
+      GRIPPER_IP: ${GRIPPER_IP:-192.168.1.103}
+      GRIPPER_PORT: ${GRIPPER_PORT:-502}
+      GRIPPER_TYPE: ${GRIPPER_TYPE:-rg6}
+      GRIPPER_CHANGER_ADDR: ${GRIPPER_CHANGER_ADDR:-65}
+      GRIPPER_JOINT_STATES: ${GRIPPER_JOINT_STATES:-/rg6/joint_states}
+      GRIPPER_TUNNEL: ${GRIPPER_TUNNEL:-false}
+      GRIPPER_TUNNEL_PORT: ${GRIPPER_TUNNEL_PORT:-1502}
+      GRIPPER_ROVER_IFACE: ${GRIPPER_ROVER_IFACE:-eno1}
+    depends_on:
+      zenoh-router:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck_real
+      test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh", "action", "/rg6_controller"]
+      start_period: 60s
   bt:
     <<: *simulation
     command: /bt_entrypoint.sh
