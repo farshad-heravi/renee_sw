@@ -12,6 +12,9 @@
 set -e
 cd /renee
 source install/setup.bash
+# Started together with ur-zenoh (it depends on this service): wait for move_group first,
+# the handler needs its planning scene services.
+wait_for_ros --timeout 300 action /robot/move_action
 
 exec ros2 launch renee_action_servers tool_scene.launch.py \
     tool_models:="${TOOL_SCENE_MODELS-rg6_tool suction_cup}" \

@@ -635,6 +635,12 @@ services:
       # Zenoh client of the local router (see x-zenoh-real).
       zenoh-router:
         condition: service_healthy
+      # `docker compose up ur-zenoh` also starts the tool handler and the arm action servers;
+      # they wait for this service's move_group themselves (wait_for_ros in their entrypoints).
+      tool-scene-zenoh:
+        condition: service_started
+      arm-action-servers-zenoh:
+        condition: service_started
     healthcheck:
       <<: *healthcheck_real
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
@@ -706,8 +712,10 @@ services:
       # ur-zenoh publishes base+arm on /robot_description and the UR driver joint states on /joint_states.
       CAMERA_PLACEMENT_DESCRIPTION_TOPIC: /robot_description
       CAMERA_PLACEMENT_JOINT_STATES_TOPIC: /joint_states
+    # Started by ur-zenoh (it depends on this service); the entrypoint waits for move_group.
+    restart: on-failure
     depends_on:
-      ur-zenoh:
+      zenoh-router:
         condition: service_healthy
     healthcheck:
       <<: *healthcheck_real
@@ -720,8 +728,14 @@ services:
   tool-scene-zenoh:
     <<: *zenoh_real
     command: /tool_scene_entrypoint.sh
+    environment:
+      <<: *zenoh_real_env
+      # Tools whose RViz model is published (/robot/<tool>/robot_description); empty = none.
+      TOOL_SCENE_MODELS: ${TOOL_SCENE_MODELS-rg6_tool suction_cup}
+    # Started by ur-zenoh (it depends on this service); the entrypoint waits for move_group.
+    restart: on-failure
     depends_on:
-      ur-zenoh:
+      zenoh-router:
         condition: service_healthy
   # Web test console for tool changing (campetella_sim/scripts/tool_console.py): state of each clamp
   # tool, can_attach/can_detach checks, runs the tool_exchange BT, approve/reject/STOP. Host network:
@@ -729,6 +743,14 @@ services:
   tool-console-zenoh:
     <<: *zenoh_real
     command: /tool_console_entrypoint.sh
+    environment:
+      <<: *zenoh_real_env
+      # Same BT configs as bt-zenoh; empty gripper / I/O config -> *_real.yaml (see the entrypoint).
+      BT_GRIPPER_CONFIG: ${BT_GRIPPER_CONFIG:-}
+      BT_IO_CONFIG: ${BT_IO_CONFIG:-}
+      BT_TOOL_OBJECTS_CONFIG: ${BT_TOOL_OBJECTS_CONFIG:-}
+      BT_STATIC_FRAMES_CONFIG: ${BT_STATIC_FRAMES_CONFIG:-}
+      BT_LOAD_TOOL_OBJECTS: ${BT_LOAD_TOOL_OBJECTS:-false}
     depends_on:
       tool-scene-zenoh:
         condition: service_started

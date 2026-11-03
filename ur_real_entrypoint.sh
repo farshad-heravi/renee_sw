@@ -45,4 +45,5 @@ ros2 launch renee_rbvogui_plus_moveit_config start_moveit_real.launch.py \
     end_effector:=${UR_END_EFFECTOR:-none} \
     use_rviz:=${UR_USE_RVIZ:-true} \
     rover_frame_aliases:=${ROVER_FRAME_ALIASES:-true} \
-    ros2_rover:=${UR_ROS2_ROVER:-false}
+    ros2_rover:=${UR_ROS2_ROVER:-false} \
+    controller_spawner_timeout:=${UR_CONTROLLER_SPAWNER_TIMEOUT:-60}
