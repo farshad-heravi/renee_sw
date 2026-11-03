@@ -12,6 +12,12 @@
 # ARM_START_CAMERA_PLACEMENT (default false): also run camera_placement_action_server (/camera_placement).
 # CAMERA_PLACEMENT_DESCRIPTION_TOPIC (default /robot/robot_description): URDF topic it reads.
 # CAMERA_PLACEMENT_JOINT_STATES_TOPIC (default /robot/joint_states): joint states topic it reads.
+# ARM_START_DETECT_6D_POSE (default false): also run detect_6d_pose_server.py (/detect_6d_pose).
+# FP_POSE_HOST (default 127.0.0.1), FP_POSE_PORT (default 7791): FoundationPose service it calls
+# DETECT_DEBUG_DIR (default "" = off): directory for its debug images (captured frame + detection
+#   overlay per sample); DETECT_DEBUG_BOXES: object boxes drawn on them ("name:minx,..,maxz;...", m).
+#   (fp_pose_service.py in renee_vision_modules, e.g. the GPU workstation 192.168.10.103).
+# ARM_START_RECORD_ROBOT_STATE (default true): also run record_robot_state_server.py (/record_robot_state).
 set -e
 cd /renee
 source install/setup.bash
@@ -37,5 +43,15 @@ if [ "${ARM_START_CAMERA_PLACEMENT:-false}" = "true" ]; then
     -r __node:=camera_placement_action_server -p use_sim_time:="$sim_time" \
     -p camera_placement.robot_description_topic:=${CAMERA_PLACEMENT_DESCRIPTION_TOPIC:-/robot/robot_description} \
     -r /robot/joint_states:=${CAMERA_PLACEMENT_JOINT_STATES_TOPIC:-/robot/joint_states} &
+fi
+if [ "${ARM_START_DETECT_6D_POSE:-false}" = "true" ]; then
+  ros2 run renee_action_servers detect_6d_pose_server.py --ros-args \
+    -r __node:=detect_6d_pose_server -p use_sim_time:="$sim_time" \
+    -p fp_host:="${FP_POSE_HOST:-127.0.0.1}" -p fp_port:="${FP_POSE_PORT:-7791}" \
+    -p debug_dir:="${DETECT_DEBUG_DIR:-}" -p debug_boxes:="${DETECT_DEBUG_BOXES:-}" &
+fi
+if [ "${ARM_START_RECORD_ROBOT_STATE:-true}" = "true" ]; then
+  ros2 run renee_action_servers record_robot_state_server.py --ros-args \
+    -r __node:=record_robot_state_server -p use_sim_time:="$sim_time" &
 fi
 wait -n; echo "[arm-action-servers] an action server exited, stopping" >&2; kill $(jobs -p) 2>/dev/null; exit 1

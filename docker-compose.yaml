@@ -695,6 +695,14 @@ services:
       # /robot_description_semantic; /robot/robot_description is the rover's base only.
       ARM_ROBOT_DESCRIPTION_TOPIC: /robot_description
       ARM_START_CAMERA_PLACEMENT: ${ARM_START_CAMERA_PLACEMENT:-true}
+      ARM_START_DETECT_6D_POSE: ${ARM_START_DETECT_6D_POSE:-false}
+      # FoundationPose service of /detect_6d_pose (fp_pose_service.py, renee_vision_modules).
+      FP_POSE_HOST: ${FP_POSE_HOST:-127.0.0.1}
+      FP_POSE_PORT: ${FP_POSE_PORT:-7791}
+      # /detect_6d_pose debug images (frame + detection overlay per sample); "" = off.
+      DETECT_DEBUG_DIR: ${DETECT_DEBUG_DIR-/renee/src/renee_sw/data/detections}
+      DETECT_DEBUG_BOXES: ${DETECT_DEBUG_BOXES-vertical3:-0.1382,-0.0902,0.0,0.0308,0.1528,0.066;transversal9:-0.1,-0.01,-0.004,0.1,0.01,0.004}
+      ARM_START_RECORD_ROBOT_STATE: ${ARM_START_RECORD_ROBOT_STATE:-true}
       # ur-zenoh publishes base+arm on /robot_description and the UR driver joint states on /joint_states.
       CAMERA_PLACEMENT_DESCRIPTION_TOPIC: /robot_description
       CAMERA_PLACEMENT_JOINT_STATES_TOPIC: /joint_states
@@ -703,7 +711,7 @@ services:
         condition: service_healthy
     healthcheck:
       <<: *healthcheck_real
-      test: ["CMD-SHELL", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_motion_plan && /renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_joint_motion_plan && /renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /camera_placement"]
+      test: ["CMD-SHELL", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_motion_plan && /renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_joint_motion_plan && /renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /camera_placement && /renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /tool_placement"]
       start_period: 300s
   # Real-robot tool handler (renee_action_servers tool_scene.launch.py): exposes
   # /robot/{attach,detach,can_attach,can_detach}_tool/<name> (attach/detach block until done) and
@@ -995,6 +1003,11 @@ services:
   camera-server-zenoh:
     <<: *zenoh_real
     command: /camera_server_entrypoint.sh
+    environment:
+      <<: *zenoh_real_env
+      # wrist_camera_calibrated_optical_frame: captures use the hand-eye calibration
+      # (wrist-calibration-tf-zenoh must be running); default = URDF nominal frame.
+      CAMERA_FRAME: ${CAMERA_FRAME:-robot_arm_rgbd_camera_left_camera_optical_frame}
     depends_on:
       # Zenoh client of the local router (see x-zenoh-real).
       zenoh-router:
@@ -1041,6 +1054,18 @@ services:
     profiles: ["vision-fp"]
     entrypoint: ["/entrypoint.sh", "fp_auto"]
     command: ["--help"]
+  # Persistent FoundationPose single-frame pose server (plain TCP, no ROS): backend of the
+  # robot-side /detect_6d_pose action. Objects: renee_vision_modules/local/models/fp_objects.yaml
+  # (template: renee_vision_modules/workspace/python/fp_auto/fp_objects.example.yaml).
+  # Start: docker compose --profile vision-fp up -d vision-fp-pose
+  vision-fp-pose:
+    <<: *vision_fp
+    profiles: ["vision-fp"]
+    restart: unless-stopped
+    entrypoint: ["/entrypoint.sh", "python3", "/opt/robot_platform/workspace/python/fp_auto/fp_pose_service.py"]
+    # Loopback only: the client (/detect_6d_pose in arm-action-servers-zenoh) runs on this host and
+    # the protocol has no authentication.
+    command: ["--host", "127.0.0.1", "--port", "7791", "--objects", "/workspace/models/fp_objects.yaml"]
 volumes:
   tmp:
   gz_fuel_cache:
