@@ -1,0 +1,423 @@
+experiment: new_coverage_B15_validated
+family: NEW_connected_graph
+method: greedy_graph_coverage
+optimization_constraint: connected_overlap_graph_tau_0p10
+frame: robot_map
+camera:
+  frame: robot_arm_rgbd_camera_left_camera_optical_frame
+  pose_type: camera_optical_frame_in_robot_map
+  quaternion_order: xyzw
+  optical_positive_z_is_forward: true
+machine:
+  root_link: campetella_base_link
+  position:
+  - -1.873
+  - 0.392
+  - 1.0
+  orientation:
+  - 0.0
+  - -0.0
+  - -0.991502
+  - 0.130094
+navigation:
+  direction: counterclockwise
+  start_area: rear_side_tall_vertical_arm
+  reference_lane_s_m: 6.0
+  reference_is_not_a_camera: true
+  rule: increasing_lane_s_from_reference, then high_to_low_at_same_station
+  no_camera_at_rear_note: When selected viewpoints do not include a rear camera, proceed CCW from rear reference to first
+    selected camera.
+comparison:
+  selected_views: 8
+  exposed_surface_coverage_pct: 24.287
+  reachable_surface_coverage_pct: 44.4853
+  screws_visible_pct: null
+  ccw_order_stops: 8
+  ccw_order_path_m: 8.5762
+  ccw_consecutive_overlaps_below_10pct: 5
+  note: Our metrics (Campetella CAD surface, 20443 points, occlusion; reachable = points some candidate of mapping_offline_all
+    can see). Overlap = shared points / smaller view. screws not computed.
+  source:
+    budget: 15
+    selected_views: 15
+    exposed_surface_coverage_pct: 46.7723
+    screws_visible_pct: 54.375
+    optimized_order_stops: 15
+    optimized_order_time_min: 11.6294
+    ccw_order_stops: 14
+    ccw_order_time_estimated_min: 8.5896
+    ccw_order_path_m: 13.6136
+    ccw_consecutive_overlaps_below_10pct: 6
+    overlap_graph_components: 1
+    overlap_graph_min_degree: 1
+    note: Times are modeled, exclude the approach from home to first camera. Reordering does not alter coverage or graph connectivity.
+coordinate_transform:
+  original:
+    from_machine_xyz:
+    - -2.0
+    - -3.0
+    - 0.8
+    to_machine_xyz:
+    - -2.0
+    - 0.4
+    - 1.0
+    to_machine_quaternion_xyzw:
+    - 0.0
+    - 0.0
+    - -0.993011
+    - 0.118021
+    positions: p_new=R_machine*(p_old-old_machine)+new_machine
+    orientations: q_new=q_machine*q_old
+  from_machine_xyz:
+  - -2.0
+  - 0.4
+  - 1.0
+  from_machine_quaternion_xyzw:
+  - 0.0
+  - 0.0
+  - -0.993011
+  - 0.118021
+  to_machine_xyz:
+  - -1.873
+  - 0.392
+  - 1.0
+  to_machine_quaternion_xyzw:
+  - 0.0
+  - -0.0
+  - -0.991502
+  - 0.130094
+  positions: p_new=R_new*R_old^T*(p_old-old_machine)+new_machine (Campetella pose of the real robot, aligned to the transversal
+    9 detection)
+  orientations: q_new=q_new_machine*q_old_machine^-1*q_old
+warning: Validated offline (robot model + static map). Nav2 (live obstacles) and MoveIt (plan) make the poses reachable at
+  execution.
+validation:
+  method: 'offline: robot model (UR15 IK, joint ranges, elbow up, tip-over, self / Campetella CAD / static-map collisions)
+    + static map base footprint (Campetella cells ignored); no ROS, no robot'
+  map: maps/real_robot_environment_v4.yaml
+  robustness: arm checked from the base +-0.08 m (x, y) and +-4 deg (Nav2 goal tolerance); base footprint checked at the nominal
+    base only
+  bases_tried: suggested base + up to 10 variants, then the model's base search around the camera
+  poses_in: 15
+  poses_valid: 8
+  poses_dropped: 7
+  dropped_reasons:
+    joint range: 4
+    base footprint collision: 3
+  valid_on_suggested_base: 3
+  valid_on_variant: 3
+  valid_on_previous_pose_base: 0
+  valid_on_base_search: 2
+  dropped_poses:
+  - new_coverage_B15_001
+  - new_coverage_B15_003
+  - new_coverage_B15_005
+  - new_coverage_B15_008
+  - new_coverage_B15_012
+  - new_coverage_B15_014
+  - new_coverage_B15_015
+poses:
+- id: 2
+  name: new_coverage_B15_002
+  candidate_id: 8919
+  original_optimizer_order_0_based: 9
+  lane_s_m: 6.35571
+  position:
+  - -2.559668
+  - 0.94796
+  - 1.8
+  orientation:
+  - -0.551412
+  - 0.719263
+  - -0.335398
+  - 0.257128
+  base_station_hint:
+    x: -3.139358
+    y: 0.793174
+    yaw: -1.381688
+    validated: true
+  overlap_previous_ccw: null
+  arm_joints_rad:
+    names:
+    - robot_arm_shoulder_pan_joint
+    - robot_arm_shoulder_lift_joint
+    - robot_arm_elbow_joint
+    - robot_arm_wrist_1_joint
+    - robot_arm_wrist_2_joint
+    - robot_arm_wrist_3_joint
+    positions:
+    - 1.121381
+    - -1.376067
+    - -1.126524
+    - -1.600223
+    - 0.623148
+    - 0.861374
+  validation:
+    attempts: 1
+    from_base_search: false
+- id: 4
+  name: new_coverage_B15_004
+  candidate_id: 10883
+  original_optimizer_order_0_based: 0
+  lane_s_m: 7.08429
+  position:
+  - -2.516636
+  - 0.205353
+  - 1.6
+  orientation:
+  - 0.837168
+  - -0.347194
+  - 0.161899
+  - -0.390378
+  base_station_hint:
+    x: -2.951404
+    y: 0.089264
+    yaw: -1.309872
+    validated: true
+  overlap_previous_ccw: 0.211566
+  arm_joints_rad:
+    names:
+    - robot_arm_shoulder_pan_joint
+    - robot_arm_shoulder_lift_joint
+    - robot_arm_elbow_joint
+    - robot_arm_wrist_1_joint
+    - robot_arm_wrist_2_joint
+    - robot_arm_wrist_3_joint
+    positions:
+    - 0.755866
+    - -1.122589
+    - -1.787538
+    - -0.735844
+    - 1.711539
+    - -0.076483
+  validation:
+    attempts: 1
+    from_base_search: false
+- id: 6
+  name: new_coverage_B15_006
+  candidate_id: 17900
+  original_optimizer_order_0_based: 10
+  lane_s_m: 10.0515
+  position:
+  - -1.262724
+  - 0.089187
+  - 1.6
+  orientation:
+  - 0.83747
+  - 0.346464
+  - -0.161559
+  - -0.390519
+  base_station_hint:
+    x: -1.056343
+    y: -0.683734
+    yaw: 0.260927
+    validated: true
+  overlap_previous_ccw: 0.103139
+  arm_joints_rad:
+    names:
+    - robot_arm_shoulder_pan_joint
+    - robot_arm_shoulder_lift_joint
+    - robot_arm_elbow_joint
+    - robot_arm_wrist_1_joint
+    - robot_arm_wrist_2_joint
+    - robot_arm_wrist_3_joint
+    positions:
+    - 0.561838
+    - -1.696899
+    - -1.326051
+    - -0.644998
+    - 1.880502
+    - -0.174472
+  validation:
+    attempts: 4
+    from_base_search: false
+- id: 7
+  name: new_coverage_B15_007
+  candidate_id: 19283
+  original_optimizer_order_0_based: 13
+  lane_s_m: 10.5535
+  position:
+  - -0.777716
+  - 0.218691
+  - 1.6
+  orientation:
+  - 0.83747
+  - 0.346464
+  - -0.161559
+  - -0.390519
+  base_station_hint:
+    x: -0.571335
+    y: -0.554229
+    yaw: 0.260927
+    validated: true
+  overlap_previous_ccw: 0.0
+  arm_joints_rad:
+    names:
+    - robot_arm_shoulder_pan_joint
+    - robot_arm_shoulder_lift_joint
+    - robot_arm_elbow_joint
+    - robot_arm_wrist_1_joint
+    - robot_arm_wrist_2_joint
+    - robot_arm_wrist_3_joint
+    positions:
+    - 0.561838
+    - -1.696897
+    - -1.326053
+    - -0.644998
+    - 1.880501
+    - -0.174472
+  validation:
+    attempts: 4
+    from_base_search: false
+- id: 9
+  name: new_coverage_B15_009
+  candidate_id: 20282
+  original_optimizer_order_0_based: 5
+  lane_s_m: 11.0555
+  position:
+  - -0.254012
+  - 0.203273
+  - 1.4
+  orientation:
+  - 0.898606
+  - 0.117905
+  - -0.05498
+  - -0.419027
+  base_station_hint:
+    x: -0.435185
+    y: -0.472875
+    yaw: 0.261799
+    validated: true
+  overlap_previous_ccw: 0.20098
+  arm_joints_rad:
+    names:
+    - robot_arm_shoulder_pan_joint
+    - robot_arm_shoulder_lift_joint
+    - robot_arm_elbow_joint
+    - robot_arm_wrist_1_joint
+    - robot_arm_wrist_2_joint
+    - robot_arm_wrist_3_joint
+    positions:
+    - 0.064246
+    - -1.509323
+    - -1.913008
+    - -0.241483
+    - 1.857231
+    - -0.160396
+  validation:
+    attempts: 72
+    from_base_search: true
+- id: 10
+  name: new_coverage_B15_010
+  candidate_id: 21308
+  original_optimizer_order_0_based: 14
+  lane_s_m: 11.5575
+  position:
+  - 0.230996
+  - 0.332777
+  - 1.6
+  orientation:
+  - 0.83747
+  - 0.346464
+  - -0.161559
+  - -0.390519
+  base_station_hint:
+    x: 0.230996
+    y: -0.267223
+    yaw: -0.0
+    validated: true
+  overlap_previous_ccw: 0.019608
+  arm_joints_rad:
+    names:
+    - robot_arm_shoulder_pan_joint
+    - robot_arm_shoulder_lift_joint
+    - robot_arm_elbow_joint
+    - robot_arm_wrist_1_joint
+    - robot_arm_wrist_2_joint
+    - robot_arm_wrist_3_joint
+    positions:
+    - 0.566025
+    - -1.433582
+    - -1.579
+    - -0.716116
+    - 2.098904
+    - -0.322706
+  validation:
+    attempts: 83
+    from_base_search: true
+- id: 11
+  name: new_coverage_B15_011
+  candidate_id: 22696
+  original_optimizer_order_0_based: 11
+  lane_s_m: 12.3105
+  position:
+  - 0.919811
+  - 0.671957
+  - 1.4
+  orientation:
+  - 0.83747
+  - 0.346464
+  - -0.161559
+  - -0.390519
+  base_station_hint:
+    x: 1.126192
+    y: -0.100965
+    yaw: 0.260927
+    validated: true
+  overlap_previous_ccw: 0.462445
+  arm_joints_rad:
+    names:
+    - robot_arm_shoulder_pan_joint
+    - robot_arm_shoulder_lift_joint
+    - robot_arm_elbow_joint
+    - robot_arm_wrist_1_joint
+    - robot_arm_wrist_2_joint
+    - robot_arm_wrist_3_joint
+    positions:
+    - 0.561837
+    - -1.720016
+    - -1.689733
+    - -0.258199
+    - 1.880502
+    - -0.174473
+  validation:
+    attempts: 4
+    from_base_search: false
+- id: 13
+  name: new_coverage_B15_013
+  candidate_id: 2268
+  original_optimizer_order_0_based: 12
+  lane_s_m: 2.3845
+  position:
+  - -0.744168
+  - 2.03896
+  - 1.6
+  orientation:
+  - -0.117905
+  - 0.898606
+  - -0.419027
+  - 0.05498
+  base_station_hint:
+    x: -0.93765
+    y: 2.763574
+    yaw: -2.880663
+    validated: true
+  overlap_previous_ccw: 0.128019
+  arm_joints_rad:
+    names:
+    - robot_arm_shoulder_pan_joint
+    - robot_arm_shoulder_lift_joint
+    - robot_arm_elbow_joint
+    - robot_arm_wrist_1_joint
+    - robot_arm_wrist_2_joint
+    - robot_arm_wrist_3_joint
+    positions:
+    - 0.725755
+    - -1.525478
+    - -1.506639
+    - -0.632508
+    - 1.279623
+    - 0.164836
+  validation:
+    attempts: 1
+    from_base_search: false

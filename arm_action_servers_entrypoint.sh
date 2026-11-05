@@ -12,6 +12,8 @@
 # ARM_START_CAMERA_PLACEMENT (default false): also run camera_placement_action_server (/camera_placement).
 # CAMERA_PLACEMENT_DESCRIPTION_TOPIC (default /robot/robot_description): URDF topic it reads.
 # CAMERA_PLACEMENT_JOINT_STATES_TOPIC (default /robot/joint_states): joint states topic it reads.
+# CAMERA_PLACEMENT_CHECK_BASE_COSTMAP (default true): false skips the live global costmap check of a given
+#   base (validation then checks the static map; laser obstacles are left to Nav2 at execution).
 # ARM_START_DETECT_6D_POSE (default false): also run detect_6d_pose_server.py (/detect_6d_pose).
 # FP_POSE_HOST (default 127.0.0.1), FP_POSE_PORT (default 7791): FoundationPose service it calls
 # DETECT_DEBUG_DIR (default "" = off): directory for its debug images (captured frame + detection
@@ -42,6 +44,7 @@ if [ "${ARM_START_CAMERA_PLACEMENT:-false}" = "true" ]; then
   ros2 run renee_action_servers camera_placement_action_server --ros-args \
     -r __node:=camera_placement_action_server -p use_sim_time:="$sim_time" \
     -p camera_placement.robot_description_topic:=${CAMERA_PLACEMENT_DESCRIPTION_TOPIC:-/robot/robot_description} \
+    -p camera_placement.check_base_costmap:=${CAMERA_PLACEMENT_CHECK_BASE_COSTMAP:-true} \
     -r /robot/joint_states:=${CAMERA_PLACEMENT_JOINT_STATES_TOPIC:-/robot/joint_states} &
 fi
 if [ "${ARM_START_DETECT_6D_POSE:-false}" = "true" ]; then

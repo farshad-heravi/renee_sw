@@ -701,6 +701,9 @@ services:
       # /robot_description_semantic; /robot/robot_description is the rover's base only.
       ARM_ROBOT_DESCRIPTION_TOPIC: /robot_description
       ARM_START_CAMERA_PLACEMENT: ${ARM_START_CAMERA_PLACEMENT:-true}
+      # Trajectory validation checks the bases in the STATIC map (validation.static_map); the server skips the live
+      # costmap (laser obstacles are Nav2's job at execution). true: also reject bases in the live costmap.
+      CAMERA_PLACEMENT_CHECK_BASE_COSTMAP: ${CAMERA_PLACEMENT_CHECK_BASE_COSTMAP:-false}
       ARM_START_DETECT_6D_POSE: ${ARM_START_DETECT_6D_POSE:-false}
       # FoundationPose service of /detect_6d_pose (fp_pose_service.py, renee_vision_modules).
       FP_POSE_HOST: ${FP_POSE_HOST:-127.0.0.1}

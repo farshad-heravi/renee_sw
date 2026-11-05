@@ -1,0 +1,360 @@
+experiment: old_stopaware_B15
+family: OLD_consecutive
+method: old_greedy_conn
+optimization_constraint: overlap_10pct_between_successive_views
+frame: robot_map
+camera:
+  frame: robot_arm_rgbd_camera_left_camera_optical_frame
+  pose_type: camera_optical_frame_in_robot_map
+  quaternion_order: xyzw
+  optical_positive_z_is_forward: true
+machine:
+  root_link: campetella_base_link
+  position:
+  - -2.0
+  - 0.4
+  - 1.0
+  orientation:
+  - 0.0
+  - 0.0
+  - -0.993011
+  - 0.118021
+navigation:
+  direction: counterclockwise
+  start_area: rear_side_tall_vertical_arm
+  reference_lane_s_m: 6.0
+  reference_is_not_a_camera: true
+  rule: increasing_lane_s_from_reference, then high_to_low_at_same_station
+  no_camera_at_rear_note: When selected viewpoints do not include a rear camera, proceed CCW from rear reference to first selected camera.
+comparison:
+  budget: 15
+  selected_views: 15
+  exposed_surface_coverage_pct: 35.8057
+  screws_visible_pct: 49.375
+  optimized_order_stops: 3
+  optimized_order_time_min: 3.5255
+  ccw_order_stops: 3
+  ccw_order_time_estimated_min: 3.5255
+  ccw_order_path_m: 4.9589
+  ccw_consecutive_overlaps_below_10pct: 5
+  overlap_graph_components: 1
+  overlap_graph_min_degree: 1
+  note: Times are modeled, exclude the approach from home to first camera. Reordering does not alter coverage or graph connectivity.
+coordinate_transform:
+  from_machine_xyz:
+  - -2.0
+  - -3.0
+  - 0.8
+  to_machine_xyz:
+  - -2.0
+  - 0.4
+  - 1.0
+  to_machine_quaternion_xyzw:
+  - 0.0
+  - 0.0
+  - -0.993011
+  - 0.118021
+  positions: p_new=R_machine*(p_old-old_machine)+new_machine
+  orientations: q_new=q_machine*q_old
+warning: 'Simulation ONLY: base yaw, arm IK, collisions, joint limits, navigation, camera-to-tool TF must be validated.'
+poses:
+- id: 1
+  name: old_stopaware_B15_001
+  candidate_id: 9161
+  original_optimizer_order_0_based: 10
+  lane_s_m: 6.59857
+  position:
+  - -3.1992984
+  - 0.59577618
+  - 1.80000002
+  orientation:
+  - 0.7120120182
+  - -0.5607429811
+  - 0.2614787463
+  - -0.3320166568
+  base_station_hint:
+    x: -3.199298
+    y: 0.595776
+    yaw: null
+    validated: false
+  overlap_previous_ccw: null
+- id: 2
+  name: old_stopaware_B15_002
+  candidate_id: 9632
+  original_optimizer_order_0_based: 9
+  lane_s_m: 6.59857
+  position:
+  - -2.61601313
+  - 0.7364116
+  - 1.80000002
+  orientation:
+  - 0.7120120182
+  - -0.5607429811
+  - 0.2614787463
+  - -0.3320166568
+  base_station_hint:
+    x: -3.199298
+    y: 0.595776
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.427077
+- id: 3
+  name: old_stopaware_B15_003
+  candidate_id: 9138
+  original_optimizer_order_0_based: 11
+  lane_s_m: 6.59857
+  position:
+  - -3.1992984
+  - 0.59577618
+  - 1.59999998
+  orientation:
+  - -0.423355255
+  - 0.5663658959
+  - -0.5663658959
+  - 0.423355255
+  base_station_hint:
+    x: -3.199298
+    y: 0.595776
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.082192
+- id: 4
+  name: old_stopaware_B15_004
+  candidate_id: 9395
+  original_optimizer_order_0_based: 13
+  lane_s_m: 6.59857
+  position:
+  - -2.76183442
+  - 0.70125275
+  - 0.60000001
+  orientation:
+  - -0.4506121671
+  - 0.3548782934
+  - -0.5068187274
+  - 0.6435408683
+  base_station_hint:
+    x: -3.199298
+    y: 0.595776
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.0
+- id: 5
+  name: old_stopaware_B15_005
+  candidate_id: 9518
+  original_optimizer_order_0_based: 12
+  lane_s_m: 6.59857
+  position:
+  - -2.61601313
+  - 0.7364116
+  - 0.60000001
+  orientation:
+  - -0.2530277841
+  - 0.3385013082
+  - -0.725918398
+  - 0.5426198341
+  base_station_hint:
+    x: -3.199298
+    y: 0.595776
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.377798
+- id: 6
+  name: old_stopaware_B15_006
+  candidate_id: 9752
+  original_optimizer_order_0_based: 14
+  lane_s_m: 6.59857
+  position:
+  - -2.32437055
+  - 0.80672929
+  - 0.60000001
+  orientation:
+  - -0.2530277841
+  - 0.3385013082
+  - -0.725918398
+  - 0.5426198341
+  base_station_hint:
+    x: -3.199298
+    y: 0.595776
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.318711
+- id: 7
+  name: old_stopaware_B15_007
+  candidate_id: 19077
+  original_optimizer_order_0_based: 6
+  lane_s_m: 10.5535
+  position:
+  - -0.83893976
+  - -0.09154992
+  - 1.80000002
+  orientation:
+  - 0.6561099311
+  - 0.4904384059
+  - -0.3434086688
+  - -0.4594131196
+  base_station_hint:
+    x: -0.698304
+    y: -0.674835
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.0
+- id: 8
+  name: old_stopaware_B15_008
+  candidate_id: 19283
+  original_optimizer_order_0_based: 5
+  lane_s_m: 10.5535
+  position:
+  - -0.90925746
+  - 0.20009266
+  - 1.59999998
+  orientation:
+  - 0.8416236757
+  - 0.336249005
+  - -0.1567954861
+  - -0.3924555653
+  base_station_hint:
+    x: -0.698304
+    y: -0.674835
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.209994
+- id: 9
+  name: old_stopaware_B15_009
+  candidate_id: 19264
+  original_optimizer_order_0_based: 4
+  lane_s_m: 10.5535
+  position:
+  - -0.90925746
+  - 0.20009266
+  - 1.40000005
+  orientation:
+  - 0.8969919861
+  - -0.1296116575
+  - 0.0604389085
+  - -0.4182742324
+  base_station_hint:
+    x: -0.698304
+    y: -0.674835
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.12909
+- id: 10
+  name: old_stopaware_B15_010
+  candidate_id: 19273
+  original_optimizer_order_0_based: 8
+  lane_s_m: 10.5535
+  position:
+  - -0.90925746
+  - 0.20009266
+  - 1.40000005
+  orientation:
+  - 0.6561099311
+  - 0.4904384059
+  - -0.3434086688
+  - -0.4594131196
+  base_station_hint:
+    x: -0.698304
+    y: -0.674835
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.0
+- id: 11
+  name: old_stopaware_B15_011
+  candidate_id: 18853
+  original_optimizer_order_0_based: 7
+  lane_s_m: 10.5535
+  position:
+  - -0.80378089
+  - -0.23737133
+  - 0.60000001
+  orientation:
+  - -0.5326397009
+  - -0.2128024373
+  - 0.3039133766
+  - 0.7606883272
+  base_station_hint:
+    x: -0.698304
+    y: -0.674835
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.277132
+- id: 12
+  name: old_stopaware_B15_012
+  candidate_id: 21308
+  original_optimizer_order_0_based: 3
+  lane_s_m: 11.5575
+  position:
+  - 0.10193196
+  - 0.28960139
+  - 1.59999998
+  orientation:
+  - 0.8416236757
+  - 0.336249005
+  - -0.1567954861
+  - -0.3924555653
+  base_station_hint:
+    x: 0.277726
+    y: -0.439505
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.028945
+- id: 13
+  name: old_stopaware_B15_013
+  candidate_id: 21383
+  original_optimizer_order_0_based: 2
+  lane_s_m: 11.5575
+  position:
+  - 0.06677314
+  - 0.43542256
+  - 1.40000005
+  orientation:
+  - 0.8969919861
+  - -0.1296116575
+  - 0.0604389085
+  - -0.4182742324
+  base_station_hint:
+    x: 0.277726
+    y: -0.439505
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.14239
+- id: 14
+  name: old_stopaware_B15_014
+  candidate_id: 21387
+  original_optimizer_order_0_based: 1
+  lane_s_m: 11.5575
+  position:
+  - 0.06677314
+  - 0.43542256
+  - 1.40000005
+  orientation:
+  - 0.8416236757
+  - 0.336249005
+  - -0.1567954861
+  - -0.3924555653
+  base_station_hint:
+    x: 0.277726
+    y: -0.439505
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.151455
+- id: 15
+  name: old_stopaware_B15_015
+  candidate_id: 21322
+  original_optimizer_order_0_based: 0
+  lane_s_m: 11.5575
+  position:
+  - 0.06677314
+  - 0.43542256
+  - 0.60000001
+  orientation:
+  - -0.5326397009
+  - -0.2128024373
+  - 0.3039133766
+  - 0.7606883272
+  base_station_hint:
+    x: 0.277726
+    y: -0.439505
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.114418

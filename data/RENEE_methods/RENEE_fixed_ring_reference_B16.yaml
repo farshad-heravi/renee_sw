@@ -1,0 +1,845 @@
+experiment: RENEE_fixed_ring_reference_B16
+frame: robot_map
+camera:
+  frame: robot_arm_rgbd_camera_left_camera_optical_frame
+  fov_deg:
+  - 60.0
+  - 40.0
+  view_distance_m:
+  - 0.3
+  - 1.5
+  max_incidence_deg: 60.0
+machine:
+  root_link: campetella_base_link
+  pose_source: tf
+  corrected_by_icp: false
+  position:
+  - -2.0
+  - 0.4
+  - 1.0
+  orientation:
+  - -0.0
+  - -0.0
+  - -0.993011
+  - 0.118021
+  mesh: machine.glb
+method: fixed_pattern_ring
+order: COUNTERCLOCKWISE_original_execution_order
+source: mapping_real_v3_vertical_162333.zip/mapping_real_v3_vertical_162333/trajectory.yaml
+notes:
+  original_coverage_fraction: 0.179143
+  source_validation:
+    poses: 17
+    valid: 16
+    on_station: 6
+    on_variant: 5
+    reused_previous: 5
+    roll_flipped: 0
+    robust: 16
+    robustness_checks: 216
+    dropped: 1
+    invalid_kept: 0
+    reasons:
+      not robust to Nav2 stop error: 1
+  warning: Poses were validated in the source system; rerun feasibility against current robot/TF.
+poses:
+- id: 1
+  name: vertical_000
+  section: vertical
+  position:
+  - -2.632294
+  - 0.259825
+  - 1.406439
+  orientation:
+  - -0.290053
+  - 0.357646
+  - -0.689437
+  - 0.559138
+  look_at:
+  - -1.997179
+  - 0.125806
+  - 1.863716
+  covered: 172
+  arc_m: 0.317693
+  standoff_m: 0.793998
+  tilt_deg: -35.163843
+  base_station:
+    x: -2.994566
+    y: 0.173873
+    yaw: -1.320638
+  validated:
+    base:
+      x: -2.934812
+      y: 0.34396
+      yaw: -1.146106
+    attempts: 24
+    roll_flipped: false
+    robust: true
+    robustness_checks: 6
+    reused_previous_base: false
+    arm_joints:
+      names:
+      - robot_arm_shoulder_pan_joint
+      - robot_arm_shoulder_lift_joint
+      - robot_arm_elbow_joint
+      - robot_arm_wrist_1_joint
+      - robot_arm_wrist_2_joint
+      - robot_arm_wrist_3_joint
+      positions:
+      - 0.497466
+      - -1.273573
+      - -2.311175
+      - 1.400878
+      - 1.091143
+      - -0.57949
+  source_id_zero_based: 0
+- id: 2
+  name: vertical_001
+  section: vertical
+  position:
+  - -2.329914
+  - 0.270464
+  - 1.285777
+  orientation:
+  - -0.535776
+  - 0.544145
+  - -0.46006
+  - 0.452985
+  look_at:
+  - -1.836936
+  - 0.262823
+  - 1.202627
+  covered: 111
+  arc_m: 0.411688
+  standoff_m: 0.5
+  tilt_deg: 9.572692
+  base_station:
+    x: -2.972021
+    y: 0.085067
+    yaw: -1.297102
+  validated:
+    base:
+      x: -2.934812
+      y: 0.34396
+      yaw: -1.146106
+    attempts: 1
+    roll_flipped: false
+    robust: true
+    robustness_checks: 6
+    reused_previous_base: true
+    arm_joints:
+      names:
+      - robot_arm_shoulder_pan_joint
+      - robot_arm_shoulder_lift_joint
+      - robot_arm_elbow_joint
+      - robot_arm_wrist_1_joint
+      - robot_arm_wrist_2_joint
+      - robot_arm_wrist_3_joint
+      positions:
+      - 0.237969
+      - -1.629813
+      - -2.281718
+      - 0.802213
+      - 1.287432
+      - -0.0068
+  source_id_zero_based: 1
+- id: 3
+  name: vertical_002
+  section: vertical
+  position:
+  - -2.205651
+  - -0.292353
+  - 1.198273
+  orientation:
+  - -0.799128
+  - 0.20139
+  - -0.138418
+  - 0.549252
+  look_at:
+  - -1.984423
+  - 0.118694
+  - 1.01911
+  covered: 455
+  arc_m: 1.3928
+  standoff_m: 0.5
+  tilt_deg: 20.997394
+  base_station:
+    x: -2.62417
+    y: -0.80232
+    yaw: -0.694544
+  validated:
+    base:
+      x: -2.62417
+      y: -0.80232
+      yaw: -0.694544
+    attempts: 1
+    roll_flipped: false
+    robust: true
+    robustness_checks: 6
+    reused_previous_base: false
+    arm_joints:
+      names:
+      - robot_arm_shoulder_pan_joint
+      - robot_arm_shoulder_lift_joint
+      - robot_arm_elbow_joint
+      - robot_arm_wrist_1_joint
+      - robot_arm_wrist_2_joint
+      - robot_arm_wrist_3_joint
+      positions:
+      - 0.721605
+      - -1.788691
+      - -2.244491
+      - 0.722036
+      - 1.446582
+      - 0.023901
+  source_id_zero_based: 2
+- id: 4
+  name: vertical_003
+  section: vertical
+  position:
+  - -2.22136
+  - -0.332044
+  - 1.308381
+  orientation:
+  - -0.743846
+  - 0.196325
+  - -0.163035
+  - 0.617713
+  look_at:
+  - -1.978814
+  - 0.095432
+  - 1.216531
+  covered: 452
+  arc_m: 1.405836
+  standoff_m: 0.5
+  tilt_deg: 10.585341
+  base_station:
+    x: -2.614093
+    y: -0.81059
+    yaw: -0.677451
+  validated:
+    base:
+      x: -2.62417
+      y: -0.80232
+      yaw: -0.694544
+    attempts: 1
+    roll_flipped: false
+    robust: true
+    robustness_checks: 6
+    reused_previous_base: true
+    arm_joints:
+      names:
+      - robot_arm_shoulder_pan_joint
+      - robot_arm_shoulder_lift_joint
+      - robot_arm_elbow_joint
+      - robot_arm_wrist_1_joint
+      - robot_arm_wrist_2_joint
+      - robot_arm_wrist_3_joint
+      positions:
+      - 0.72568
+      - -1.671212
+      - -2.169711
+      - 0.712935
+      - 1.418394
+      - 0.000566
+  source_id_zero_based: 3
+- id: 5
+  name: vertical_004
+  section: vertical
+  position:
+  - -2.264932
+  - -0.413539
+  - 1.419724
+  orientation:
+  - -0.495757
+  - 0.135578
+  - -0.226282
+  - 0.82743
+  look_at:
+  - -1.97424
+  - 0.078187
+  - 1.725292
+  covered: 143
+  arc_m: 1.423855
+  standoff_m: 0.647818
+  tilt_deg: -28.143897
+  base_station:
+    x: -2.600164
+    y: -0.822021
+    yaw: -0.653837
+  validated:
+    base:
+      x: -2.62417
+      y: -0.80232
+      yaw: -0.694544
+    attempts: 1
+    roll_flipped: false
+    robust: true
+    robustness_checks: 6
+    reused_previous_base: true
+    arm_joints:
+      names:
+      - robot_arm_shoulder_pan_joint
+      - robot_arm_shoulder_lift_joint
+      - robot_arm_elbow_joint
+      - robot_arm_wrist_1_joint
+      - robot_arm_wrist_2_joint
+      - robot_arm_wrist_3_joint
+      positions:
+      - 0.723461
+      - -1.714605
+      - -1.93615
+      - 1.205521
+      - 1.440289
+      - -0.104477
+  source_id_zero_based: 4
+- id: 6
+  name: vertical_005
+  section: vertical
+  position:
+  - -1.597376
+  - -0.268131
+  - 1.293906
+  orientation:
+  - -0.762274
+  - -0.21523
+  - 0.165869
+  - 0.587453
+  look_at:
+  - -1.850252
+  - 0.143969
+  - 1.166519
+  covered: 320
+  arc_m: 2.620519
+  standoff_m: 0.5
+  tilt_deg: 14.760131
+  base_station:
+    x: -1.456153
+    y: -0.853859
+    yaw: 0.236593
+  validated:
+    base:
+      x: -1.456153
+      y: -0.853859
+      yaw: 0.411126
+    attempts: 2
+    roll_flipped: false
+    robust: true
+    robustness_checks: 6
+    reused_previous_base: false
+    arm_joints:
+      names:
+      - robot_arm_shoulder_pan_joint
+      - robot_arm_shoulder_lift_joint
+      - robot_arm_elbow_joint
+      - robot_arm_wrist_1_joint
+      - robot_arm_wrist_2_joint
+      - robot_arm_wrist_3_joint
+      positions:
+      - 0.54427
+      - -1.627599
+      - -2.228723
+      - 0.655575
+      - 1.560685
+      - 0.003015
+  source_id_zero_based: 5
+- id: 7
+  name: vertical_006
+  section: vertical
+  position:
+  - -1.568175
+  - -0.342381
+  - 1.448319
+  orientation:
+  - -0.429574
+  - -0.145653
+  - 0.286173
+  - 0.844012
+  look_at:
+  - -1.896192
+  - 0.085721
+  - 1.840889
+  covered: 158
+  arc_m: 2.631503
+  standoff_m: 0.667066
+  tilt_deg: -36.050807
+  base_station:
+    x: -1.445474
+    y: -0.851284
+    yaw: 0.236593
+  validated:
+    base:
+      x: -1.456153
+      y: -0.853859
+      yaw: 0.411126
+    attempts: 1
+    roll_flipped: false
+    robust: true
+    robustness_checks: 6
+    reused_previous_base: true
+    arm_joints:
+      names:
+      - robot_arm_shoulder_pan_joint
+      - robot_arm_shoulder_lift_joint
+      - robot_arm_elbow_joint
+      - robot_arm_wrist_1_joint
+      - robot_arm_wrist_2_joint
+      - robot_arm_wrist_3_joint
+      positions:
+      - 0.567749
+      - -1.740625
+      - -1.826344
+      - 1.254381
+      - 1.616348
+      - 0.054558
+  source_id_zero_based: 6
+- id: 8
+  name: transversal_007
+  section: transversal
+  position:
+  - -1.576677
+  - -0.061468
+  - 1.133464
+  orientation:
+  - -0.826853
+  - -0.09528
+  - 0.063452
+  - 0.550645
+  look_at:
+  - -1.681607
+  - 0.387789
+  - 0.940699
+  covered: 290
+  arc_m: 2.689082
+  standoff_m: 0.5
+  tilt_deg: 22.676556
+  base_station:
+    x: -1.389499
+    y: -0.837788
+    yaw: 0.236593
+  validated:
+    base:
+      x: -1.456153
+      y: -0.853859
+      yaw: 0.411126
+    attempts: 1
+    roll_flipped: false
+    robust: true
+    robustness_checks: 6
+    reused_previous_base: true
+    arm_joints:
+      names:
+      - robot_arm_shoulder_pan_joint
+      - robot_arm_shoulder_lift_joint
+      - robot_arm_elbow_joint
+      - robot_arm_wrist_1_joint
+      - robot_arm_wrist_2_joint
+      - robot_arm_wrist_3_joint
+      positions:
+      - 0.417632
+      - -2.005788
+      - -2.073682
+      - 0.735918
+      - 1.370302
+      - 0.044282
+  source_id_zero_based: 7
+- id: 9
+  name: transversal_008
+  section: transversal
+  position:
+  - -0.385557
+  - 0.125154
+  - 1.171442
+  orientation:
+  - -0.829439
+  - -0.092257
+  - 0.060903
+  - 0.54755
+  look_at:
+  - -0.508622
+  - 0.671521
+  - 0.932109
+  covered: 489
+  arc_m: 3.890762
+  standoff_m: 0.609051
+  tilt_deg: 23.138834
+  base_station:
+    x: -0.268174
+    y: -0.361696
+    yaw: 0.236593
+  validated:
+    base:
+      x: -0.413995
+      y: -0.396855
+      yaw: 0.236593
+    attempts: 11
+    roll_flipped: false
+    robust: true
+    robustness_checks: 6
+    reused_previous_base: false
+    arm_joints:
+      names:
+      - robot_arm_shoulder_pan_joint
+      - robot_arm_shoulder_lift_joint
+      - robot_arm_elbow_joint
+      - robot_arm_wrist_1_joint
+      - robot_arm_wrist_2_joint
+      - robot_arm_wrist_3_joint
+      positions:
+      - 0.524528
+      - -1.599049
+      - -2.550274
+      - 0.800139
+      - 1.428733
+      - 0.031292
+  source_id_zero_based: 8
+- id: 10
+  name: transversal_009
+  section: transversal
+  position:
+  - 0.692565
+  - 0.483665
+  - 1.118706
+  orientation:
+  - -0.823732
+  - -0.16483
+  - 0.106443
+  - 0.531947
+  look_at:
+  - 0.517204
+  - 0.904301
+  - 0.913003
+  covered: 310
+  arc_m: 5.022883
+  standoff_m: 0.5
+  tilt_deg: 24.293141
+  base_station:
+    x: 0.844128
+    y: -0.144944
+    yaw: 0.236593
+  validated:
+    base:
+      x: 0.820689
+      y: -0.047729
+      yaw: 0.06206
+    attempts: 7
+    roll_flipped: false
+    robust: true
+    robustness_checks: 6
+    reused_previous_base: false
+    arm_joints:
+      names:
+      - robot_arm_shoulder_pan_joint
+      - robot_arm_shoulder_lift_joint
+      - robot_arm_elbow_joint
+      - robot_arm_wrist_1_joint
+      - robot_arm_wrist_2_joint
+      - robot_arm_wrist_3_joint
+      positions:
+      - 0.986939
+      - -1.772495
+      - -2.525349
+      - 0.922918
+      - 1.317918
+      - 0.061198
+  source_id_zero_based: 9
+- id: 11
+  name: transversal_010
+  section: transversal
+  position:
+  - 1.154529
+  - 0.653154
+  - 1.143581
+  orientation:
+  - -0.704696
+  - -0.42886
+  - 0.293846
+  - 0.482843
+  look_at:
+  - 0.620766
+  - 0.929273
+  - 0.910924
+  covered: 292
+  arc_m: 6.788366
+  standoff_m: 0.644417
+  tilt_deg: 21.163754
+  base_station:
+    x: 1.901974
+    y: 0.83337
+    yaw: 1.777835
+  validated:
+    base:
+      x: 1.901974
+      y: 0.83337
+      yaw: 1.777835
+    attempts: 1
+    roll_flipped: false
+    robust: true
+    robustness_checks: 6
+    reused_previous_base: false
+    arm_joints:
+      names:
+      - robot_arm_shoulder_pan_joint
+      - robot_arm_shoulder_lift_joint
+      - robot_arm_elbow_joint
+      - robot_arm_wrist_1_joint
+      - robot_arm_wrist_2_joint
+      - robot_arm_wrist_3_joint
+      positions:
+      - 0.918739
+      - -1.939241
+      - -2.138503
+      - 0.477275
+      - 0.399434
+      - 0.428758
+  source_id_zero_based: 10
+- id: 12
+  name: transversal_011
+  section: transversal
+  position:
+  - 1.01062
+  - 1.314203
+  - 1.151459
+  orientation:
+  - -0.495058
+  - -0.669448
+  - 0.44532
+  - 0.329314
+  look_at:
+  - 0.230779
+  - 1.075275
+  - 0.809676
+  covered: 138
+  arc_m: 7.46473
+  standoff_m: 0.884338
+  tilt_deg: 22.735953
+  base_station:
+    x: 1.74344
+    y: 1.490892
+    yaw: 1.807389
+  validated:
+    base:
+      x: 1.74344
+      y: 1.490892
+      yaw: 1.807389
+    attempts: 1
+    roll_flipped: false
+    robust: true
+    robustness_checks: 6
+    reused_previous_base: false
+    arm_joints:
+      names:
+      - robot_arm_shoulder_pan_joint
+      - robot_arm_shoulder_lift_joint
+      - robot_arm_elbow_joint
+      - robot_arm_wrist_1_joint
+      - robot_arm_wrist_2_joint
+      - robot_arm_wrist_3_joint
+      positions:
+      - 0.701477
+      - -1.943939
+      - -2.127285
+      - 0.724682
+      - 1.329766
+      - 0.052829
+  source_id_zero_based: 11
+- id: 13
+  name: transversal_012
+  section: transversal
+  position:
+  - -0.329823
+  - 2.148916
+  - 1.187016
+  orientation:
+  - -0.03623
+  - 0.808305
+  - -0.587059
+  - 0.026314
+  look_at:
+  - -0.25621
+  - 1.329411
+  - 0.919363
+  covered: 563
+  arc_m: 10.850182
+  standoff_m: 0.865243
+  tilt_deg: 18.019396
+  base_station:
+    x: -0.504113
+    y: 2.871784
+    yaw: -2.905
+  validated:
+    base:
+      x: -0.504113
+      y: 2.871784
+      yaw: -2.905
+    attempts: 1
+    roll_flipped: false
+    robust: true
+    robustness_checks: 6
+    reused_previous_base: false
+    arm_joints:
+      names:
+      - robot_arm_shoulder_pan_joint
+      - robot_arm_shoulder_lift_joint
+      - robot_arm_elbow_joint
+      - robot_arm_wrist_1_joint
+      - robot_arm_wrist_2_joint
+      - robot_arm_wrist_3_joint
+      positions:
+      - 0.764023
+      - -1.906857
+      - -2.123479
+      - 0.754143
+      - 1.058294
+      - 0.069231
+  source_id_zero_based: 12
+- id: 14
+  name: transversal_013
+  section: transversal
+  position:
+  - -1.422703
+  - 1.88245
+  - 1.191728
+  orientation:
+  - -0.122926
+  - 0.796051
+  - -0.585672
+  - 0.09044
+  look_at:
+  - -1.173949
+  - 1.096211
+  - 0.934648
+  covered: 628
+  arc_m: 11.975074
+  standoff_m: 0.863795
+  tilt_deg: 17.314529
+  base_station:
+    x: -1.597668
+    y: 2.608119
+    yaw: -2.905
+  validated:
+    base:
+      x: -1.597668
+      y: 2.608119
+      yaw: -2.905
+    attempts: 1
+    roll_flipped: false
+    robust: true
+    robustness_checks: 6
+    reused_previous_base: false
+    arm_joints:
+      names:
+      - robot_arm_shoulder_pan_joint
+      - robot_arm_shoulder_lift_joint
+      - robot_arm_elbow_joint
+      - robot_arm_wrist_1_joint
+      - robot_arm_wrist_2_joint
+      - robot_arm_wrist_3_joint
+      positions:
+      - 0.699926
+      - -1.925499
+      - -2.085161
+      - 0.761812
+      - 1.336695
+      - 0.028284
+  source_id_zero_based: 13
+- id: 15
+  name: extraction_014
+  section: extraction
+  position:
+  - -2.51594
+  - 1.641078
+  - 1.200365
+  orientation:
+  - -0.170137
+  - 0.785251
+  - -0.581843
+  - 0.126066
+  look_at:
+  - -2.272782
+  - 1.106284
+  - 1.021586
+  covered: 231
+  arc_m: 13.134457
+  standoff_m: 0.614078
+  tilt_deg: 16.92579
+  base_station:
+    x: -2.724245
+    y: 2.334492
+    yaw: -2.850921
+  validated:
+    base:
+      x: -2.724245
+      y: 2.334492
+      yaw: -2.850921
+    attempts: 1
+    roll_flipped: false
+    robust: true
+    robustness_checks: 6
+    reused_previous_base: false
+    arm_joints:
+      names:
+      - robot_arm_shoulder_pan_joint
+      - robot_arm_shoulder_lift_joint
+      - robot_arm_elbow_joint
+      - robot_arm_wrist_1_joint
+      - robot_arm_wrist_2_joint
+      - robot_arm_wrist_3_joint
+      positions:
+      - 0.694473
+      - -1.896146
+      - -2.11097
+      - 0.76688
+      - 1.407874
+      - 0.019278
+  source_id_zero_based: 14
+- id: 16
+  name: extraction_015
+  section: extraction
+  position:
+  - -2.760886
+  - 1.405682
+  - 1.244224
+  orientation:
+  - -0.558114
+  - 0.596148
+  - -0.421335
+  - 0.394454
+  look_at:
+  - -2.29058
+  - 1.374655
+  - 1.077341
+  covered: 161
+  arc_m: 14.444707
+  standoff_m: 0.5
+  tilt_deg: 19.497519
+  base_station:
+    x: -3.306638
+    y: 1.314933
+    yaw: -1.419416
+  validated:
+    base:
+      x: -3.329259
+      y: 1.463218
+      yaw: -1.244883
+    attempts: 14
+    roll_flipped: false
+    robust: true
+    robustness_checks: 6
+    reused_previous_base: false
+    arm_joints:
+      names:
+      - robot_arm_shoulder_pan_joint
+      - robot_arm_shoulder_lift_joint
+      - robot_arm_elbow_joint
+      - robot_arm_wrist_1_joint
+      - robot_arm_wrist_2_joint
+      - robot_arm_wrist_3_joint
+      positions:
+      - 0.443737
+      - -1.525937
+      - -2.427364
+      - 0.654703
+      - 1.13464
+      - 0.068393
+  source_id_zero_based: 15

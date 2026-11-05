@@ -8,9 +8,11 @@
 FROM farshadnh/fnh_robotnik_sim:latest
 
 USER root
+# ros-jazzy-pinocchio: robot model for the scan pose feasibility filter (includes coal).
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         ros-jazzy-rmw-zenoh-cpp sshpass openssh-client \
+        ros-jazzy-pinocchio \
  && rm -rf /var/lib/apt/lists/*
 # psutil first with --ignore-installed: open3d's deps upgrade it, and pip cannot uninstall the
 # Debian copy (no RECORD file).
