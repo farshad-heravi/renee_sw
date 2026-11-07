@@ -496,6 +496,10 @@ services:
       <<: *healthcheck_defaults
       test: ["CMD-SHELL", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_motion_plan && /renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_joint_motion_plan"]
       start_period: 300s
+    depends_on:
+      ur-real:
+        condition: service_healthy
+        required: true
   bt:
     <<: *simulation
     command: /bt_entrypoint.sh
@@ -584,6 +588,9 @@ services:
         condition: service_completed_successfully
         required: false
       jetson-camera-tunnel:
+        condition: service_started
+        required: false
+      wrist-calibration-tf:
         condition: service_started
         required: false
     healthcheck:
