@@ -107,6 +107,8 @@ x-gazebo-simulation: &simulation
     - ./scanning_entrypoint.sh:/scanning_entrypoint.sh:ro
     - ./wrist_calibration_entrypoint.sh:/wrist_calibration_entrypoint.sh:ro
     - ./camera_server_entrypoint.sh:/camera_server_entrypoint.sh:ro
+    - ./screw_detection_entrypoint.sh:/screw_detection_entrypoint.sh:ro
+    - ./detect_6d_pose_entrypoint.sh:/detect_6d_pose_entrypoint.sh:ro
     - ./ur_real_entrypoint.sh:/ur_real_entrypoint.sh:ro
 
 x-healthcheck-defaults: &healthcheck_defaults
@@ -588,6 +590,38 @@ services:
       <<: *healthcheck_defaults
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
              "action", "/capture_camera_frames"]
+      start_period: 60s
+  # /detect_screw (renee_action_servers/src/screw_pose_action_server.cpp): per sample it captures one RGB-D
+  # frame through /capture_camera_frames, publishes it on /camera_frame/... for the vision node
+  # (vision-screw-pose, profile "vision") and moves the camera-frame screw pose to robot_arm_base with TF
+  # (hand-eye link from wrist-calibration-tf). Parameters: renee_action_servers/config/screw_pose_action.yaml.
+  screw-detection-action-server:
+    <<: *simulation
+    command: /screw_detection_entrypoint.sh
+    depends_on:
+      camera-server:
+        condition: service_started
+        required: false
+    healthcheck:
+      <<: *healthcheck_defaults
+      test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
+             "action", "/detect_screw"]
+      start_period: 60s
+  # /detect_6d_pose (renee_action_servers/scripts/detect_6d_pose_server.py): per sample it captures one RGB-D
+  # frame through /capture_camera_frames, sends it to the FoundationPose TCP service (FP_POSE_HOST:FP_POSE_PORT,
+  # default 192.168.10.103:7791) and moves T_cam_obj to the goal's target_frame with TF from
+  # wrist_camera_calibrated_optical_frame (hand-eye link from wrist-calibration-tf).
+  detect-6d-pose-action-server:
+    <<: *simulation
+    command: /detect_6d_pose_entrypoint.sh -p fp_host:=${FP_POSE_HOST:-192.168.10.103} -p fp_port:=${FP_POSE_PORT:-7791}
+    depends_on:
+      camera-server:
+        condition: service_started
+        required: false
+    healthcheck:
+      <<: *healthcheck_defaults
+      test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
+             "action", "/detect_6d_pose"]
       start_period: 60s
   # RViz with the "Calibration Status" panel (live state, stage, progress, next target), the robot, the
   # planning scene (desk slab) and the planned / next-target views. Separate RViz instance: the robot's own
