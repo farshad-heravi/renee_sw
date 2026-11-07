@@ -595,6 +595,10 @@ services:
   wrist-calibration-rviz:
     <<: *simulation
     command: /wrist_calibration_entrypoint.sh rviz ${WCC_ARGS:-}
+  # Camera-frame poses only: no hand-eye file, no target_frame. /detect_screw moves them to the robot
+  # base with TF, so the tool0 -> camera link always comes from the wrist-calibration-tf service.
+  # Input frames on /camera_frame/... are published on demand by /detect_screw (one capture per
+  # sample through /capture_camera_frames), or by camera_frame_publisher.py for a continuous stream.
   vision-screw-pose:
     <<: *vision
     profiles: ["vision"]
@@ -602,7 +606,13 @@ services:
       bash -lc '
       python3 /opt/robot_platform/docker/check_env.py >/tmp/check.log 2>&1 || { cat /tmp/check.log; exit 2; };
       test -f /workspace/calibration/zed2i_intrinsics.json || { echo "Missing intrinsics. Run: renee_vision_modules/scripts/export_intrinsics.sh"; exit 2; };
-      ros2 launch screw_pose_ros2 screw_pose_live.launch.py target_frame:=${TARGET_FRAME:-}'
+      exec ros2 run screw_pose_ros2 screw_pose_node --ros-args
+      -p rgb_topic:=${SCREW_RGB_TOPIC:-/camera_frame/rgb/image_raw}
+      -p depth_topic:=${SCREW_DEPTH_TOPIC:-/camera_frame/depth/image_raw}
+      -p model_path:=/workspace/models/screw_detection/best.pt
+      -p intrinsics_path:=/workspace/calibration/zed2i_intrinsics.json
+      -p pipeline_config_path:=$$(ros2 pkg prefix screw_pose_ros2)/share/screw_pose_ros2/config/zed2i_pipeline.yaml
+      -p camera_pose_frame:=wrist_camera_calibrated_optical_frame'
   # fully automatic 6D pose: docker compose --profile vision-fp run --rm vision-fp-auto --data ... --cad ... --out ...
   vision-fp-auto:
     <<: *vision_fp
