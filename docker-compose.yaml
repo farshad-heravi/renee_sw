@@ -9,7 +9,7 @@ x-gazebo-simulation: &simulation
   # completely (confirmed: `docker info` lists `nvidia` as a runtime).
   runtime: nvidia
   environment:
-    ROS_DOMAIN_ID: 0
+    ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
     DISPLAY: ${DISPLAY}
     GZ_VERSION: harmonic
     # gz-transport independently decides which interface to bind/join its
