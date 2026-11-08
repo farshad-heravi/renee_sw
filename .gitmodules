@@ -113,3 +113,6 @@
 	path = renee_vision_modules
 	url = git@gitlab.iit.it:ndf001/RENEE/robot-perception-platform.git
 	branch = main
+[submodule "renee_twin"]
+	path = renee_twin
+	url = git@gitlab.iit.it:ndf001/RENEE/renee_twin.git

@@ -117,10 +117,12 @@ x-gazebo-simulation: &simulation
     - ./zenoh/tool_scene_entrypoint.sh:/tool_scene_entrypoint.sh:ro
     - ./zenoh/tool_console_entrypoint.sh:/tool_console_entrypoint.sh:ro
     - ./zenoh/campetella_zenoh_entrypoint.sh:/campetella_zenoh_entrypoint.sh:ro
+    - ./zenoh/docking_station_zenoh_entrypoint.sh:/docking_station_zenoh_entrypoint.sh:ro
     - ./zenoh/scan_markers_entrypoint.sh:/scan_markers_entrypoint.sh:ro
     - ./zenoh/bt_zenoh_entrypoint.sh:/bt_zenoh_entrypoint.sh:ro
     - ./zenoh/scan_generator_entrypoint.sh:/scan_generator_entrypoint.sh:ro
     - ./zenoh/gripper_zenoh_entrypoint.sh:/gripper_zenoh_entrypoint.sh:ro
+    - ./zenoh/twin_zenoh_entrypoint.sh:/twin_zenoh_entrypoint.sh:ro
 
 x-healthcheck-defaults: &healthcheck_defaults
   interval: 5s
@@ -678,12 +680,27 @@ services:
   # arm_joint_motion_plan_server (/moveit_arm_joint_motion_plan). No compose dependency so it works with
   # either MoveIt service (`moveit` in sim, `ur-real` on the real arm): the entrypoint waits for
   # /robot/move_action. use_sim_time is auto-detected from /clock (override: ARM_ACTION_SERVERS_SIM_TIME).
+  # Same servers as `arm-action-servers-zenoh` (same entrypoint), with simulation defaults: MoveIt from the
+  # `moveit` service (or `ur-real`), robot description and joint states under /robot.
   arm-action-servers:
     <<: *simulation
     command: /arm_action_servers_entrypoint.sh
+    environment:
+      <<: *sim_env
+      ARM_REQUIRE_CONFIRMATION: ${ARM_REQUIRE_CONFIRMATION:-false}
+      ARM_START_CAMERA_PLACEMENT: ${ARM_START_CAMERA_PLACEMENT:-true}
+      CAMERA_PLACEMENT_CHECK_BASE_COSTMAP: ${CAMERA_PLACEMENT_CHECK_BASE_COSTMAP:-true}
+      # /detect_6d_pose also needs /capture_camera_frames and the FoundationPose service (vision-fp-pose).
+      ARM_START_DETECT_6D_POSE: ${ARM_START_DETECT_6D_POSE:-false}
+      FP_POSE_HOST: ${FP_POSE_HOST:-127.0.0.1}
+      FP_POSE_PORT: ${FP_POSE_PORT:-7791}
+      DETECT_DEBUG_DIR: ${DETECT_DEBUG_DIR-/renee/src/renee_sw/data/detections}
+      DETECT_DEBUG_BOXES: ${DETECT_DEBUG_BOXES-vertical3:-0.1382,-0.0902,0.0,0.0308,0.1528,0.066;transversal9:-0.1,-0.01,-0.004,0.1,0.01,0.004}
+      ARM_START_RECORD_ROBOT_STATE: ${ARM_START_RECORD_ROBOT_STATE:-true}
     healthcheck:
       <<: *healthcheck_defaults
-      test: ["CMD-SHELL", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_motion_plan && /renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_joint_motion_plan"]
+      # /camera_placement and /tool_placement: drop them from the test if ARM_START_CAMERA_PLACEMENT=false.
+      test: ["CMD-SHELL", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_motion_plan && /renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /moveit_arm_joint_motion_plan && /renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /camera_placement && /renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh action /tool_placement"]
       start_period: 300s
   # Real-robot (ROS 2 rover over Zenoh) variant of `arm-action-servers`: MoveIt from ur-zenoh. Plans are
   # previewed in RViz (/robot/display_planned_path) and executed only after the operator approves:
@@ -734,7 +751,7 @@ services:
     environment:
       <<: *zenoh_real_env
       # Tools whose RViz model is published (/robot/<tool>/robot_description); empty = none.
-      TOOL_SCENE_MODELS: ${TOOL_SCENE_MODELS-rg6_tool suction_cup}
+      TOOL_SCENE_MODELS: ${TOOL_SCENE_MODELS-rg6_tool suction_cup pointer_tester}
     # Started by ur-zenoh (it depends on this service); the entrypoint waits for move_group.
     restart: on-failure
     depends_on:
@@ -821,6 +838,52 @@ services:
       <<: *healthcheck_real
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
              "topic", "/campetella_robot_description"]
+      start_period: 30s
+  # Docking station as a reference on the real robot (no Gazebo): /docking_station_robot_description
+  # and TF robot_map -> docking_station_link for RViz and the scan viewer.
+  #   docker compose up docking-station-zenoh
+  # Pose in robot_map: DOCK_X/Y/YAW (required), DOCK_Z (default 0).
+  docking-station-zenoh:
+    <<: *zenoh_real
+    command: /docking_station_zenoh_entrypoint.sh
+    environment:
+      <<: *zenoh_real_env
+      DOCK_X: ${DOCK_X:-}
+      DOCK_Y: ${DOCK_Y:-}
+      DOCK_Z: ${DOCK_Z:-}
+      DOCK_YAW: ${DOCK_YAW:-}
+    depends_on:
+      zenoh-router:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck_real
+      test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
+             "topic", "/docking_station_robot_description"]
+      start_period: 30s
+  # RENEE digital twin (renee_twin submodule): parts' disassembly state, AIR defects, operator alerts,
+  # rover pose and Nav2 goal/path in RViz; events from the BT on /renee_twin/event. Never moves the robot.
+  #   docker compose up twin-zenoh
+  # The machine goes where campetella-zenoh puts it (CAMPETELLA_*); TWIN_* variables: see the entrypoint.
+  twin-zenoh:
+    <<: *zenoh_real
+    command: /twin_zenoh_entrypoint.sh
+    environment:
+      <<: *zenoh_real_env
+      CAMPETELLA_X: ${CAMPETELLA_X:-}
+      CAMPETELLA_Y: ${CAMPETELLA_Y:-}
+      CAMPETELLA_Z: ${CAMPETELLA_Z:-}
+      CAMPETELLA_YAW: ${CAMPETELLA_YAW:-}
+      TWIN_ROOT: ${TWIN_ROOT:-}
+      TWIN_MACHINE_POSE: ${TWIN_MACHINE_POSE:-}
+      TWIN_RVIZ: ${TWIN_RVIZ:-true}
+      TWIN_ROVER_URDF: ${TWIN_ROVER_URDF:-none}
+    depends_on:
+      zenoh-router:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck_real
+      test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
+             "topic", "/renee_twin/state"]
       start_period: 30s
   # RViz markers (/scan_trajectory/markers) of any scan trajectory published on /scan_trajectory by
   # any generator. SCAN_MARKERS_TRAJECTORY_FILE=<.../trajectories/<date>/<run>/trajectory.yaml> preloads one.
