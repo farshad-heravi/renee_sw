@@ -34,6 +34,11 @@ scan_footprint_filter --ros-args -r __node:=front_scan_footprint_filter \
 # real_rsp.launch.py) instead of /rover_description, which nothing publishes
 # on the ROS 2 rover; the model appears once ur-zenoh is up.
 ros2 run rviz2 rviz2 -d $RENEE_SRC_PATH/configs/slam_zenoh.rviz &
+# /relocalize (std_srvs/Trigger): republishes the current robot_map -> robot_base_footprint as
+# /initialpose so slam_toolbox re-matches from there (called by the grasp BT before detecting).
+# /relocalize_global (Trigger): no initial guess; matches the laser scans against the whole /map
+# (+ machine region check) and publishes /initialpose when the match is good (robot lost at startup).
+relocalize_service --ros-args -p map_frame:=robot_map -p base_frame:=robot_base_footprint &
 # slam_toolbox localizes (robot_map -> robot_odom) but its live, re-rendered
 # map goes to /slam_map; map_server serves the fixed maps/${REAL_MAP}.yaml on
 # /map for Nav2's static layer (same launch as the Gazebo-sim `localize-sim`,
