@@ -85,7 +85,7 @@ Visualization Manager:
     - Class: rviz_default_plugins/TF
       Enabled: true
       Filter (blacklist): ""
-      Filter (whitelist): "rg6|suction_cup_tcp|_detected|campetella_base_link|transversal9_link|vertical3_link"
+      Filter (whitelist): "rg6|suction_cup_tcp|pointer_tester_tcp|_detected|campetella_base_link|transversal9_link|vertical3_link"
       Frame Timeout: 15
       Frames:
         All Enabled: true
@@ -456,6 +456,32 @@ Visualization Manager:
         Inertia: false
         Mass: false
       Name: SuctionCupTool
+      TF Prefix: ""
+      Update Interval: 0
+      Value: true
+      Visual Enabled: true
+    - Alpha: 1
+      Class: rviz_default_plugins/RobotModel
+      Collision Enabled: false
+      Description File: ""
+      Description Source: Topic
+      Description Topic:
+        Depth: 5
+        Durability Policy: Transient Local
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /robot/pointer_tester/robot_description
+      Enabled: true
+      Links:
+        All Links Enabled: true
+        Expand Joint Details: false
+        Expand Link Details: false
+        Expand Tree: false
+        Link Tree Style: Links in Alphabetic Order
+      Mass Properties:
+        Inertia: false
+        Mass: false
+      Name: PointerTesterTool
       TF Prefix: ""
       Update Interval: 0
       Value: true
