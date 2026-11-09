@@ -9,7 +9,7 @@
 [submodule "renee_rbvogui_navigation"]
 	path = renee_rbvogui_navigation
 	url = git@gitlab.iit.it:ndf001/RENEE/renee_rbvogui_navigation.git
-	branch = fix/real-robot-localization-bridge
+	branch = master
 [submodule "robotnik_description"]
 	path = robotnik_packages/robotnik_description
 	url = git@gitlab.iit.it:ndf001/RENEE/robotnik_description.git
@@ -108,7 +108,7 @@
 [submodule "wrist_camera_calibration"]
 	path = wrist_camera_calibration
 	url = git@gitlab.iit.it:ndf001/RENEE/wrist_camera_calibration.git
-	branch = laptop-zed-sdk
+	branch = master
 [submodule "renee_vision_modules"]
 	path = renee_vision_modules
 	url = git@gitlab.iit.it:ndf001/RENEE/robot-perception-platform.git
