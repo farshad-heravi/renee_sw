@@ -1,0 +1,360 @@
+experiment: new_coverage_B15
+family: NEW_connected_graph
+method: greedy_graph_coverage
+optimization_constraint: connected_overlap_graph_tau_0p10
+frame: robot_map
+camera:
+  frame: robot_arm_rgbd_camera_left_camera_optical_frame
+  pose_type: camera_optical_frame_in_robot_map
+  quaternion_order: xyzw
+  optical_positive_z_is_forward: true
+machine:
+  root_link: campetella_base_link
+  position:
+  - -2.0
+  - 0.4
+  - 1.0
+  orientation:
+  - 0.0
+  - 0.0
+  - -0.993011
+  - 0.118021
+navigation:
+  direction: counterclockwise
+  start_area: rear_side_tall_vertical_arm
+  reference_lane_s_m: 6.0
+  reference_is_not_a_camera: true
+  rule: increasing_lane_s_from_reference, then high_to_low_at_same_station
+  no_camera_at_rear_note: When selected viewpoints do not include a rear camera, proceed CCW from rear reference to first selected camera.
+comparison:
+  budget: 15
+  selected_views: 15
+  exposed_surface_coverage_pct: 46.7723
+  screws_visible_pct: 54.375
+  optimized_order_stops: 15
+  optimized_order_time_min: 11.6294
+  ccw_order_stops: 14
+  ccw_order_time_estimated_min: 8.5896
+  ccw_order_path_m: 13.6136
+  ccw_consecutive_overlaps_below_10pct: 6
+  overlap_graph_components: 1
+  overlap_graph_min_degree: 1
+  note: Times are modeled, exclude the approach from home to first camera. Reordering does not alter coverage or graph connectivity.
+coordinate_transform:
+  from_machine_xyz:
+  - -2.0
+  - -3.0
+  - 0.8
+  to_machine_xyz:
+  - -2.0
+  - 0.4
+  - 1.0
+  to_machine_quaternion_xyzw:
+  - 0.0
+  - 0.0
+  - -0.993011
+  - 0.118021
+  positions: p_new=R_machine*(p_old-old_machine)+new_machine
+  orientations: q_new=q_machine*q_old
+warning: 'Simulation ONLY: base yaw, arm IK, collisions, joint limits, navigation, camera-to-tool TF must be validated.'
+poses:
+- id: 1
+  name: new_coverage_B15_001
+  candidate_id: 8097
+  original_optimizer_order_0_based: 8
+  lane_s_m: 6.11286
+  position:
+  - -2.87568211
+  - 1.17343596
+  - 0.60000001
+  orientation:
+  - -0.3434086688
+  - 0.4594131196
+  - -0.6561099311
+  - 0.4904384059
+  base_station_hint:
+    x: -3.313146
+    y: 1.067959
+    yaw: null
+    validated: false
+  overlap_previous_ccw: null
+- id: 2
+  name: new_coverage_B15_002
+  candidate_id: 8919
+  original_optimizer_order_0_based: 9
+  lane_s_m: 6.35571
+  position:
+  - -2.67293695
+  - 0.97250308
+  - 1.80000002
+  orientation:
+  - 0.5426198341
+  - -0.725918398
+  - 0.3385013082
+  - -0.2530277841
+  base_station_hint:
+    x: -3.256222
+    y: 0.831868
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.256203
+- id: 3
+  name: new_coverage_B15_003
+  candidate_id: 9749
+  original_optimizer_order_0_based: 1
+  lane_s_m: 6.59857
+  position:
+  - -2.32437055
+  - 0.80672929
+  - 0.60000001
+  orientation:
+  - -0.1567954861
+  - 0.3924555653
+  - -0.8416236757
+  - 0.336249005
+  base_station_hint:
+    x: -3.199298
+    y: 0.595776
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.02235
+- id: 4
+  name: new_coverage_B15_004
+  candidate_id: 10883
+  original_optimizer_order_0_based: 0
+  lane_s_m: 7.08429
+  position:
+  - -2.64798667
+  - 0.22906931
+  - 1.59999998
+  orientation:
+  - 0.8328817599
+  - -0.3573538567
+  - 0.1666368401
+  - -0.388379143
+  base_station_hint:
+    x: -3.085451
+    y: 0.123593
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.001676
+- id: 5
+  name: new_coverage_B15_005
+  candidate_id: 13895
+  original_optimizer_order_0_based: 7
+  lane_s_m: 8.5455
+  position:
+  - -2.7558422
+  - -0.70803117
+  - 1.59999998
+  orientation:
+  - 0.7527870841
+  - -0.322988665
+  - 0.226159098
+  - -0.5271071909
+  base_station_hint:
+    x: -2.650366
+    y: -1.145495
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.196144
+- id: 6
+  name: new_coverage_B15_006
+  candidate_id: 17900
+  original_optimizer_order_0_based: 10
+  lane_s_m: 10.0515
+  position:
+  - -1.39727287
+  - 0.08242768
+  - 1.59999998
+  orientation:
+  - 0.8416236757
+  - 0.336249005
+  - -0.1567954861
+  - -0.3924555653
+  base_station_hint:
+    x: -1.18632
+    y: -0.7925
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.037118
+- id: 7
+  name: new_coverage_B15_007
+  candidate_id: 19283
+  original_optimizer_order_0_based: 13
+  lane_s_m: 10.5535
+  position:
+  - -0.90925746
+  - 0.20009266
+  - 1.59999998
+  orientation:
+  - 0.8416236757
+  - 0.336249005
+  - -0.1567954861
+  - -0.3924555653
+  base_station_hint:
+    x: -0.698304
+    y: -0.674835
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.385485
+- id: 8
+  name: new_coverage_B15_008
+  candidate_id: 18853
+  original_optimizer_order_0_based: 2
+  lane_s_m: 10.5535
+  position:
+  - -0.80378089
+  - -0.23737133
+  - 0.60000001
+  orientation:
+  - -0.5326397009
+  - -0.2128024373
+  - 0.3039133766
+  - 0.7606883272
+  base_station_hint:
+    x: -0.698304
+    y: -0.674835
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.158239
+- id: 9
+  name: new_coverage_B15_009
+  candidate_id: 20282
+  original_optimizer_order_0_based: 5
+  lane_s_m: 11.0555
+  position:
+  - -0.38608322
+  - 0.17193646
+  - 1.40000005
+  orientation:
+  - 0.8999736908
+  - 0.1069633619
+  - -0.0498778348
+  - -0.4196646241
+  base_station_hint:
+    x: -0.210289
+    y: -0.55717
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.0
+- id: 10
+  name: new_coverage_B15_010
+  candidate_id: 21308
+  original_optimizer_order_0_based: 14
+  lane_s_m: 11.5575
+  position:
+  - 0.10193196
+  - 0.28960139
+  - 1.59999998
+  orientation:
+  - 0.8416236757
+  - 0.336249005
+  - -0.1567954861
+  - -0.3924555653
+  base_station_hint:
+    x: 0.277726
+    y: -0.439505
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.613445
+- id: 11
+  name: new_coverage_B15_011
+  candidate_id: 22696
+  original_optimizer_order_0_based: 11
+  lane_s_m: 12.3105
+  position:
+  - 0.79879638
+  - 0.61192006
+  - 1.40000005
+  orientation:
+  - 0.8416236757
+  - 0.336249005
+  - -0.1567954861
+  - -0.3924555653
+  base_station_hint:
+    x: 1.009749
+    y: -0.263008
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.200747
+- id: 12
+  name: new_coverage_B15_012
+  candidate_id: 25832
+  original_optimizer_order_0_based: 3
+  lane_s_m: 15.26143
+  position:
+  - 0.80592698
+  - 1.56147266
+  - 1.40000005
+  orientation:
+  - -0.3573538567
+  - -0.8328817599
+  - 0.388379143
+  - 0.1666368401
+  base_station_hint:
+    x: 1.680855
+    y: 1.772426
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.31588
+- id: 13
+  name: new_coverage_B15_013
+  candidate_id: 2268
+  original_optimizer_order_0_based: 12
+  lane_s_m: 2.3845
+  position:
+  - -0.83142871
+  - 2.01900651
+  - 1.59999998
+  orientation:
+  - 0.1069633619
+  - -0.8999736908
+  - 0.4196646241
+  - -0.0498778348
+  base_station_hint:
+    x: -1.007223
+    y: 2.748113
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.068618
+- id: 14
+  name: new_coverage_B15_014
+  candidate_id: 2731
+  original_optimizer_order_0_based: 6
+  lane_s_m: 2.6355
+  position:
+  - -1.04027766
+  - 1.81435259
+  - 0.60000001
+  orientation:
+  - -0.0676940713
+  - 0.5695677669
+  - -0.813427071
+  - 0.096677153
+  base_station_hint:
+    x: -1.251231
+    y: 2.68928
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.114026
+- id: 15
+  name: new_coverage_B15_015
+  candidate_id: 3198
+  original_optimizer_order_0_based: 4
+  lane_s_m: 2.8865
+  position:
+  - -1.28428525
+  - 1.75552013
+  - 0.60000001
+  orientation:
+  - 0.226159098
+  - 0.5271071909
+  - -0.7527870841
+  - -0.322988665
+  base_station_hint:
+    x: -1.495238
+    y: 2.630448
+    yaw: null
+    validated: false
+  overlap_previous_ccw: 0.0

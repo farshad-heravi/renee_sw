@@ -5,6 +5,8 @@ CLAUDE.md
 __pycache__/
 *.pyc
 maps/
-docs/
 build/
 captures/
+data/
+librealsense/
+realsense-ros/

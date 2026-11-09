@@ -10,5 +10,8 @@ for i in $(seq 1 8); do
   [ "${#AMENT_PREFIX_PATH}" -gt 1000 ] && break
   sleep 1
 done
+# CAMERA_FRAME: optical frame stamped on the captures; wrist_camera_calibrated_optical_frame uses the
+# hand-eye calibration (needs wrist-calibration-tf(-zenoh) running).
 exec ros2 launch renee_action_servers bringup_actions.launch.py \
-  start_moveit:=false start_arm_motion_servers:=false start_camera_frames:=true "$@"
+  start_moveit:=false start_arm_motion_servers:=false start_camera_frames:=true \
+  camera_frame:="${CAMERA_FRAME:-robot_arm_rgbd_camera_left_camera_optical_frame}" "$@"

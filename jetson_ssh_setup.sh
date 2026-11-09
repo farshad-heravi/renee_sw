@@ -49,7 +49,13 @@ Host jetson
     User $JETSON_USER
     ProxyJump vogui-board
 
-Host vogui-board jetson
+# GPU workstation (FoundationPose; fp_test / run_fp.sh). Key login is installed once by hand:
+#   docker compose run --rm ros-terminal-zenoh ssh-copy-id workstation-renee
+Host workstation-renee
+    HostName ${WORKSTATION_HOST:-192.168.10.103}
+    User ${WORKSTATION_SSH_USER:-smb}
+
+Host vogui-board jetson workstation-renee
     IdentityFile $KEY
     IdentitiesOnly yes
     UserKnownHostsFile $SSH_DIR/known_hosts
