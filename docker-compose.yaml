@@ -29,6 +29,9 @@ x-gazebo-simulation: &simulation
     # (map_server) + maps/${SIM_MAP}.posegraph/.data (slam_toolbox). Must match
     # GZ_WORLD: renee_room <-> renee_room, campetella <-> renee_environment.
     SIM_MAP: ${SIM_MAP:-renee_room}
+    # Saved map for the real-robot `localize-real` / `localize-zenoh` services:
+    # maps/${REAL_MAP}.yaml (map_server) + maps/${REAL_MAP}.posegraph/.data (slam_toolbox).
+    REAL_MAP: ${REAL_MAP:-real_robot_environment_v4}
     ROBOT: rbvogui
     ROBOT_MODEL: rbvogui_plus
     RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
