@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cell Admin</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #677085; --line: #dde1e8;
+    --ok: #1a7f37; --ok-bg: #dcf5e3; --warn: #8a5a00; --warn-bg: #fff1cc; --bad: #b42318; --bad-bg: #fde3e1;
+    --info: #1f5fbf; --info-bg: #e1ecfb; --off: #677085; --off-bg: #eceef2; --accent: #1f5fbf;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --card: #1b1f27; --text: #e4e7ee; --muted: #9aa3b5; --line: #2c323d;
+      --ok: #5bd17d; --ok-bg: #173523; --warn: #f0c050; --warn-bg: #3a2f12; --bad: #ff8a80; --bad-bg: #3d1a18;
+      --info: #7fb0ff; --info-bg: #182a46; --off: #9aa3b5; --off-bg: #262b35; --accent: #7fb0ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--card); border-bottom: 1px solid var(--line);
+           padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+  header h1 { font-size: 17px; margin: 0; }
+  #checks { display: flex; gap: 8px; flex-wrap: wrap; }
+  #updated { color: var(--muted); font-size: 12px; margin-left: auto; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 40%); gap: 16px; padding: 16px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 14px; }
+  .card h2 { font-size: 14px; margin: 0; padding: 10px 12px; display: flex; gap: 8px; align-items: center;
+             border-bottom: 1px solid var(--line); }
+  .card h2 .sp { flex: 1; }
+  .note { color: var(--muted); font-size: 12px; padding: 6px 12px 0; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  td.svc { width: 34%; } td.b { width: 112px; } td.act { width: 236px; }
+  td.st { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  td { padding: 6px 12px; border-top: 1px solid var(--line); vertical-align: middle; }
+  tr:first-child td { border-top: 0; }
+  td.svc { font-family: var(--mono); font-size: 13px; }
+  td.st { color: var(--muted); font-size: 12px; }
+  td.act { text-align: right; white-space: nowrap; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .ok { color: var(--ok); background: var(--ok-bg); } .warn { color: var(--warn); background: var(--warn-bg); }
+  .bad { color: var(--bad); background: var(--bad-bg); } .info { color: var(--info); background: var(--info-bg); }
+  .off { color: var(--off); background: var(--off-bg); }
+  button { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 5px; border: 1px solid var(--line);
+           background: var(--card); color: var(--text); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { border-color: var(--accent); color: var(--accent); }
+  textarea { width: calc(100% - 24px); margin: 8px 12px 10px; font: 12px var(--mono); background: var(--bg);
+             color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 6px; min-height: 58px; }
+  pre { margin: 0; padding: 10px 12px; font: 12px/1.35 var(--mono); white-space: pre-wrap; word-break: break-all;
+        max-height: 55vh; overflow: auto; }
+  .side { position: sticky; top: 62px; align-self: start; }
+  .job { border-top: 1px solid var(--line); padding: 6px 12px; }
+  .job summary { cursor: pointer; display: flex; gap: 8px; align-items: center; }
+  .job summary span.l { font-family: var(--mono); font-size: 12px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #msg { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); padding: 8px 14px; border-radius: 6px;
+         display: none; max-width: 90vw; z-index: 3; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cell admin</h1>
+  <div id="checks"></div>
+  <span id="updated">connecting…</span>
+</header>
+<main>
+  <section id="phases"></section>
+  <section class="side">
+    <div class="card">
+      <h2><span id="logtitle">Logs</span><span class="sp"></span>
+        <label style="font-weight:400;font-size:12px"><input type="checkbox" id="follow" checked> follow</label>
+        <button onclick="loadLogs()">refresh</button></h2>
+      <pre id="logs">Click "logs" on a service.</pre>
+    </div>
+    <div class="card"><h2>Commands</h2><div id="jobs"><div class="note" style="padding-bottom:8px">None yet.</div></div></div>
+  </section>
+</main>
+<div id="msg"></div>
+<script>
+let logService = null, oneshot = new Set(), envDrafts = {}, openJobs = new Set();
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function badge(svc, st) {
+  if (!st) return ['off', 'not created'];
+  if (st.state === 'running') {
+    if (st.health === 'healthy') return ['ok', 'healthy'];
+    if (st.health === 'unhealthy') return ['bad', 'unhealthy'];
+    if (st.health === 'starting') return ['warn', 'starting'];
+    return ['info', 'running'];
+  }
+  if (st.state === 'exited') {
+    if (st.exit_code === 0 && oneshot.has(svc)) return ['ok', 'done'];
+    return [st.exit_code === 0 ? 'off' : 'bad', `exited (${st.exit_code})`];
+  }
+  return ['warn', st.state];   // created, restarting, paused, dead
+}
+
+function row(svc, st) {
+  const [cls, label] = badge(svc, st);
+  return `<tr><td class="svc">${esc(svc)}</td><td class="b"><span class="badge ${cls}">${esc(label)}</span></td>
+    <td class="st" title="${esc(st ? st.status : '')}">${esc(st ? st.status : '')}</td>
+    <td class="act"><button onclick="act('start',['${svc}'])">start</button>
+      <button onclick="act('stop',['${svc}'])">stop</button>
+      <button onclick="act('restart',['${svc}'])">restart</button>
+      <button onclick="showLogs('${svc}')">logs</button></td></tr>`;
+}
+
+function phaseCard(p, states) {
+  const list = JSON.stringify(p.services).replace(/"/g, "'");
+  const ok = p.services.filter(s => badge(s, states[s])[0] === 'ok').length;
+  const env = p.env ? `<div class="note">Env for start (KEY=value per line), e.g. BT_FILE / BT_BLACKBOARD. Never together with tool-console-zenoh.</div>
+    <textarea id="env-${p.id}" oninput="envDrafts['${p.id}']=this.value" placeholder="BT_FILE=demo.xml">${esc(envDrafts[p.id] || '')}</textarea>` : '';
+  return `<div class="card"><h2>${esc(p.title)}<span class="badge ${ok === p.services.length ? 'ok' : 'off'}">${ok}/${p.services.length}</span>
+    <span class="sp"></span><button class="primary" onclick="act('start',${list},'${p.env ? p.id : ''}')">start phase</button>
+    <button onclick="act('stop',${list})">stop phase</button></h2>
+    ${p.note ? `<div class="note">${esc(p.note)}</div>` : ''}${env}<table>${p.services.map(s => row(s, states[s])).join('')}</table></div>`;
+}
+
+function render(d) {
+  oneshot = new Set(d.oneshot);
+  const listed = new Set(d.phases.flatMap(p => p.services));
+  const others = Object.keys(d.states).filter(s => !listed.has(s)).sort();
+  const a = document.activeElement, focused = a && a.tagName === 'TEXTAREA' ? a.id : null;
+  const sel = focused ? [a.selectionStart, a.selectionEnd] : null;
+  $('phases').innerHTML = d.phases.map(p => phaseCard(p, d.states)).join('') +
+    (others.length ? `<div class="card"><h2>Other containers of this project</h2><table>${others.map(s => row(s, d.states[s])).join('')}</table></div>` : '');
+  if (focused && $(focused)) { $(focused).focus(); $(focused).setSelectionRange(...sel); }
+  $('jobs').innerHTML = d.jobs.length ? d.jobs.map(j => {
+    const [cls, label] = !j.done ? ['warn', 'running'] : j.rc === 0 ? ['ok', 'ok'] : ['bad', `rc ${j.rc}`];
+    return `<details class="job" ${openJobs.has(j.id) ? 'open' : ''} ontoggle="this.open?openJobs.add(${j.id}):openJobs.delete(${j.id})">
+      <summary><span class="badge ${cls}">${label}</span><span class="l" title="${esc(j.cmd)}">${esc(j.label)}</span>
+      <span class="st">${new Date(j.started * 1000).toLocaleTimeString()}</span></summary><pre>${esc(j.output || '(no output yet)')}</pre></details>`;
+  }).join('') : '<div class="note" style="padding-bottom:8px">None yet.</div>';
+  $('updated').textContent = 'updated ' + new Date(d.time * 1000).toLocaleTimeString();
+}
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || r.statusText);
+  return d;
+}
+function flash(text, bad) {
+  const m = $('msg'); m.textContent = text; m.className = 'badge ' + (bad ? 'bad' : 'ok'); m.style.display = 'block';
+  clearTimeout(flash.t); flash.t = setTimeout(() => m.style.display = 'none', bad ? 8000 : 2500);
+}
+
+async function refresh() {
+  try { render(await api('/api/status')); }
+  catch (e) { $('updated').textContent = 'server unreachable: ' + e.message; }
+}
+async function refreshChecks() {
+  try {
+    $('checks').innerHTML = (await api('/api/checks')).map(c =>
+      `<span class="badge ${c.ok ? 'ok' : 'bad'}" title="TCP ${esc(c.target)}">${esc(c.name)} ${c.ok ? '✓' : '✗'}</span>`).join('');
+  } catch (e) { $('checks').innerHTML = `<span class="badge bad">checks failed</span>`; }
+}
+async function act(action, services, envId) {
+  if (action === 'stop' && !confirm(`Stop ${services.join(', ')}?`)) return;
+  const env = envId ? ($('env-' + envId) || {}).value || '' : '';
+  try {
+    const d = await api('/api/action', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Cell-Admin': '1'},
+                                        body: JSON.stringify({action, services, env})});
+    openJobs.add(d.job); flash(`${action}: ${services.join(', ')} (command #${d.job})`); refresh();
+  } catch (e) { flash(e.message, true); }
+}
+function showLogs(svc) { logService = svc; $('logtitle').textContent = 'Logs · ' + svc; loadLogs(true); }
+async function loadLogs(scroll) {
+  if (!logService) return;
+  const pre = $('logs'), atBottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20;
+  try { pre.textContent = (await api(`/api/logs?service=${encodeURIComponent(logService)}&tail=300`)).text || '(no logs)'; }
+  catch (e) { pre.textContent = e.message; }
+  if (scroll || atBottom) pre.scrollTop = pre.scrollHeight;
+}
+
+refresh(); refreshChecks();
+setInterval(refresh, 3000);
+setInterval(refreshChecks, 10000);
+setInterval(() => { if ($('follow').checked) loadLogs(false); }, 3000);
+</script>
+</body>
+</html>
