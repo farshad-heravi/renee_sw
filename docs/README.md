@@ -20,7 +20,7 @@ Related: [README.md](../README.md) (clone, build, simulation), [cell_bringups/HO
 | L1 Base | Map, localize and drive the rover | `slam-real`, `localize-*`, `navigate-*`, `renee_rbvogui_navigation` |
 | L2 Arm | Plan and execute arm motion, place the camera | `ur-real` / `ur-zenoh`, `arm-action-servers(-zenoh)`, `renee_action_servers` |
 | L3 Sensing | Wrist camera, calibration, capture, reconstruction, detection | `wrist-calibration*`, `camera-server(-zenoh)`, Jetson `camera_link_service`, `renee_perception`, `renee_vision_modules` |
-| L4 World model | Machine and station references in `robot_map`, digital twin | `campetella-zenoh`, `docking-station-zenoh`, `twin-zenoh` (`renee_twin`), `campetella_sim` |
+| L4 World model | Machine and station references in `robot_map`, digital twin | `campetella-zenoh`, `docking-station-zenoh`, `twin-zenoh` (`renee_twin`), `dot-zenoh` (`renee_dot`, operator interface), `campetella_sim` |
 | L5 Planning | Scan and cleaning trajectories | `scan-generator-zenoh`, `renee_trajectory_generation`, `scan-markers-zenoh`, scan viewer |
 | L6 Tools | Tool attach/detach state, gripper | `tool-scene-zenoh`, `tool-console-zenoh`, `gripper-zenoh` |
 | L7 Mission | Orchestrate everything | `bt` / `bt-zenoh`, `renee_behavior_tree` (trees, GUI, RViz panel) |

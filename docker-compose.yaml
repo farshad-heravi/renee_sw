@@ -128,6 +128,7 @@ x-gazebo-simulation: &simulation
     - ./zenoh/scan_generator_entrypoint.sh:/scan_generator_entrypoint.sh:ro
     - ./zenoh/gripper_zenoh_entrypoint.sh:/gripper_zenoh_entrypoint.sh:ro
     - ./zenoh/twin_zenoh_entrypoint.sh:/twin_zenoh_entrypoint.sh:ro
+    - ./zenoh/dot_zenoh_entrypoint.sh:/dot_zenoh_entrypoint.sh:ro
 
 x-healthcheck-defaults: &healthcheck_defaults
   interval: 5s
@@ -890,6 +891,22 @@ services:
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
              "topic", "/renee_twin/state"]
       start_period: 30s
+  # Renato, the operator's interface (renee_dot submodule): page on http://127.0.0.1:${DOT_PORT:-8765}
+  # (what happens, why, what next; questions; REBA; live 3-D twin). Reads twin-zenoh, writes only the
+  # proposed /renee_dot/operator_report and /renee_dot/branch_choice (no subscriber yet). Never moves the robot.
+  #   docker compose up dot-zenoh          (starts twin-zenoh too)
+  # LLM: Ollama on the host (127.0.0.1:11434), else rules. DOT_ARGS: extra run_dot.py flags (--no-llm, --session).
+  dot-zenoh:
+    <<: *zenoh_real
+    command: /dot_zenoh_entrypoint.sh
+    environment:
+      <<: *zenoh_real_env
+      TWIN_ROOT: ${TWIN_ROOT:-}
+      DOT_PORT: ${DOT_PORT:-8765}
+      DOT_ARGS: ${DOT_ARGS:-}
+    depends_on:
+      twin-zenoh:
+        condition: service_healthy
   # RViz markers (/scan_trajectory/markers) of any scan trajectory published on /scan_trajectory by
   # any generator. SCAN_MARKERS_TRAJECTORY_FILE=<.../trajectories/<date>/<run>/trajectory.yaml> preloads one.
   scan-markers-zenoh:

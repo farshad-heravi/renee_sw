@@ -124,3 +124,7 @@
 	path = cad_registration
 	url = git@gitlab.iit.it:ndf001/RENEE/renee_cad_registration.git
 	branch = zed2i-ur15
+[submodule "renee_dot"]
+	path = renee_dot
+	url = git@gitlab.iit.it:ndf001/RENEE/renee_dot.git
+	branch = main
