@@ -118,9 +118,9 @@
 	url = git@gitlab.iit.it:ndf001/RENEE/renee_twin.git
 [submodule "renee_air"]
 	path = renee_air
-	url = git@github.com:GabrieleMarchello/renee_air.git
+	url = git@gitlab.iit.it:ndf001/RENEE/renee_air.git
 	branch = zed2i-ur15
 [submodule "cad_registration"]
 	path = cad_registration
-	url = git@github.com:GabrieleMarchello/renee_cad_registration.git
+	url = git@gitlab.iit.it:ndf001/RENEE/renee_cad_registration.git
 	branch = zed2i-ur15
