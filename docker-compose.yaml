@@ -207,7 +207,7 @@ x-vision: &vision
   network_mode: host
   ipc: host
   privileged: true
-  environment:
+  environment: &vision_env
     ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
     NVIDIA_VISIBLE_DEVICES: all
     NVIDIA_DRIVER_CAPABILITIES: all
@@ -1127,6 +1127,26 @@ services:
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
              "action", "/detect_screw"]
       start_period: 60s
+  # Real-robot (ROS 2 rover over Zenoh) variant of `screw-detection-action-server`. Its vision node is
+  # vision-screw-pose-zenoh (profile "vision"); the hand-eye TF comes from wrist-calibration-tf-zenoh.
+  screw-detection-action-server-zenoh:
+    <<: *zenoh_real
+    command: /screw_detection_entrypoint.sh
+    depends_on:
+      # Zenoh client of the local router (see x-zenoh-real).
+      zenoh-router:
+        condition: service_healthy
+      camera-server-zenoh:
+        condition: service_started
+        required: false
+      wrist-calibration-tf-zenoh:
+        condition: service_started
+        required: false
+    healthcheck:
+      <<: *healthcheck_real
+      test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
+             "action", "/detect_screw"]
+      start_period: 60s
   # /detect_6d_pose (renee_action_servers/scripts/detect_6d_pose_server.py): per sample it captures one RGB-D
   # frame through /capture_camera_frames, sends it to the FoundationPose TCP service (FP_POSE_HOST:FP_POSE_PORT,
   # default 192.168.10.103:7791) and moves T_cam_obj to the goal's target_frame with TF from
@@ -1194,7 +1214,7 @@ services:
   vision-screw-pose:
     <<: *vision
     profiles: ["vision"]
-    command: >-
+    command: &screw_pose_command >-
       bash -lc '
       python3 /opt/robot_platform/docker/check_env.py >/tmp/check.log 2>&1 || { cat /tmp/check.log; exit 2; };
       test -f /workspace/calibration/zed2i_intrinsics.json || { echo "Missing intrinsics. Run: renee_vision_modules/scripts/export_intrinsics.sh"; exit 2; };
@@ -1205,6 +1225,20 @@ services:
       -p intrinsics_path:=/workspace/calibration/zed2i_intrinsics.json
       -p pipeline_config_path:=$$(ros2 pkg prefix screw_pose_ros2)/share/screw_pose_ros2/config/zed2i_pipeline.yaml
       -p camera_pose_frame:=wrist_camera_calibrated_optical_frame'
+  # Real-robot (ROS 2 rover over Zenoh) variant of `vision-screw-pose`, for screw-detection-action-server-zenoh.
+  # Needs rmw_zenoh_cpp in the vision image (rebuild: docker compose --profile vision build vision-screw-pose).
+  vision-screw-pose-zenoh:
+    <<: *vision
+    profiles: ["vision"]
+    environment:
+      <<: *vision_env
+      RMW_IMPLEMENTATION: rmw_zenoh_cpp
+      ROS_DOMAIN_ID: ${VOGUI_ROS_DOMAIN_ID:-38}
+      ZENOH_CONFIG_OVERRIDE: *zenoh_session
+    depends_on:
+      zenoh-router:
+        condition: service_healthy
+    command: *screw_pose_command
   # fully automatic 6D pose: docker compose --profile vision-fp run --rm vision-fp-auto --data ... --cad ... --out ...
   vision-fp-auto:
     <<: *vision_fp

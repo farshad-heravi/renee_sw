@@ -76,6 +76,8 @@ flowchart BT
   GEN["scan-generator-zenoh<br/>healthy: action /generate_scan_poses<br/>viewer http 8091"]
   CAM["camera-server-zenoh<br/>healthy: action /capture_camera_frames"]
   WCAL["wrist-calibration-zenoh,<br/>wrist-calibration-tf-zenoh"]
+  SCREW["screw-detection-action-server-zenoh<br/>healthy: action /detect_screw"]
+  VSCREW["vision-screw-pose-zenoh<br/>profile vision"]
   BT["bt-zenoh<br/>healthy: topic /bt_task_status"]
 
   LOC -->|"healthy"| ROUTER
@@ -98,6 +100,10 @@ flowchart BT
   GEN -->|"healthy"| CAMP
   CAM -->|"healthy"| ROUTER
   WCAL -->|"healthy"| ROUTER
+  SCREW -->|"healthy"| ROUTER
+  SCREW -.->|"started, optional"| CAM
+  SCREW -.->|"started, optional"| WCAL
+  VSCREW -->|"healthy"| ROUTER
   BT -->|"healthy"| UR
   BT -->|"healthy"| NAV
   BT -->|"healthy"| AAS
@@ -112,6 +118,8 @@ Notes:
   `campetella-zenoh` or `scan-generator-zenoh`: the scan trees need them started by hand.
 - `camera-server-zenoh` and `wrist-calibration-zenoh` optionally run `jetson-ssh-setup`,
   `jetson-code-sync` and `jetson-camera-tunnel` first (`required: false`).
+- `vision-screw-pose-zenoh` is in the `vision` profile: `--profile vision` is needed to start it, and
+  `screw-detection-action-server-zenoh` does not start it.
 - There is **no** `slam-zenoh`: mapping is not on the Zenoh stack. `localize-zenoh` uses a saved
   map (`maps/real_robot_environment_v4` by default).
 
@@ -131,6 +139,7 @@ Notes:
 | Z9 | Wrist camera | `camera-server-zenoh`, `wrist-calibration-zenoh`, `wrist-calibration-tf-zenoh`, `wrist-calibration-rviz-zenoh` | ZED on the Jetson (camera link), arm poses | `/capture_camera_frames`; TF `robot_arm_tool0 → wrist_camera_calibrated_optical_frame` | Z10 |
 | Z10 | Mission execution | `bt-zenoh` | `BT_FILE`, `BT_BLACKBOARD`, `BT_SCAN_TRAJECTORY_FILE` or `/scan_trajectory`, `BT_CAPTURE_SESSION_DIR`, gripper/IO/tool configs | Calls to Z3, Z5, Z6, Z9; capture sessions in `data/scan_sessions/`; `/bt_task_status` | — |
 | Z11 | Digital twin | `twin-zenoh` (`renee_twin` submodule) | `CAMPETELLA_*` or `TWIN_MACHINE_POSE`, rover TF, `/robot/goal_pose`, `/robot/plan`, events on `/renee_twin/event` | Parts' disassembly state, defects, alerts, rover pose and Nav2 path in RViz; `/renee_twin/state`. Never moves the robot | Operator |
+| Z12 | Screw detection | `screw-detection-action-server-zenoh`, `vision-screw-pose-zenoh` (profile `vision`, GPU) | `DetectScrew` goals, `/capture_camera_frames`, YOLO model `renee_vision_modules/local/models/screw_detection/best.pt`, hand-eye TF | `/detect_screw` (screw pose averaged over N frames, in `robot_arm_base`); `/camera_frame/...`, `/screw_pose/metadata_json` | Python clients; BT `DetectScrew` (disassembly trees) |
 | — | Debug shell | `ros-terminal-zenoh` | — | Interactive shell on the Zenoh graph | — |
 
 ## 5. Data flow for a scan mission
