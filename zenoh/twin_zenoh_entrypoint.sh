@@ -8,7 +8,9 @@
 #   twin's rover URDF would publish a second arm and a global /robot_description.
 # - the machine is placed where campetella-zenoh puts it (CAMPETELLA_X/Y/Z/YAW, same defaults as
 #   zenoh/campetella_zenoh_entrypoint.sh), as the machine_pose parameter of twin_node.
-#   TWIN_MACHINE_POSE=registration keeps the twin's own registration (another map).
+#   TWIN_MACHINE_POSE=registration: start empty; the machine appears when a registration arrives
+#   (cad_registration registration.json via `ros2 run renee_twin_ros twin_registration <file>` or
+#   /renee_twin/registration). A registration always replaces the machine_pose placement.
 # - Nav2 topics: the goal sent from RViz (/robot/goal_pose) and the planner's /robot/plan.
 #
 # Env: TWIN_ROOT (default /renee/src/renee_sw/renee_twin), TWIN_RVIZ (true), TWIN_ROVER_URDF (none),
