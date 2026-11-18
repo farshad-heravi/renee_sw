@@ -25,7 +25,7 @@ ROUTER_NET=192.168.10        # TP-Link LAN /24 prefix
 ROUTER_GW=192.168.10.1
 TELTONIKA_IP=192.168.10.2    # Teltonika's wifi-client address on RENEE_5G
 ROVER_NET=192.168.0.0/24
-ENV_FILE="$(cd "$(dirname "$0")" && pwd)/.env"
+ENV_FILE="$(cd "$(dirname "$0")" && pwd)/../.env"
 
 update_env=1; run_check=1
 for a in "$@"; do
@@ -129,7 +129,7 @@ echo "Reachability:"
 check_ping tp-link   "$ROUTER_GW"
 check_ping teltonika "$TELTONIKA_IP"
 check_ping rover     "$rover_ip"
-check_tcp  rover     "$rover_ip" 11311
+check_tcp  rover     "$rover_ip" 7447    # Zenoh router of the ROS 2 rover (zenoh-router links to it)
 check_ping ur        "$ur_ip"
 check_tcp  ur        "$ur_ip" 29999
 check_ping internet  8.8.8.8
