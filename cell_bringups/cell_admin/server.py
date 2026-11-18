@@ -9,10 +9,12 @@ Standard library only. Every action is a `docker compose` call with a list of ar
 services that exist in the compose file. Phases follow DEMO_LAUNCH.md.
 """
 import argparse
+import ast
 import json
 import os
 import re
 import socket
+import struct
 import subprocess
 import threading
 import time
@@ -68,29 +70,44 @@ def compose(*args, timeout=30):
     return r.returncode, r.stdout, r.stderr
 
 
-def known_services():
-    rc, out, err = compose('config', '--services')
+_project = {}
+
+
+def load_project():
+    """Project name and service names, read once (`docker compose config` takes ~1.6 s).
+    Restart the server after adding services to docker-compose.yaml."""
+    rc, out, err = compose('config', '--format', 'json')
     if rc != 0:
         raise RuntimeError(f'docker compose config failed: {err.strip()}')
-    return set(out.split())
+    cfg = json.loads(out)
+    _project.update(name=cfg['name'], services=set(cfg['services']))
+
+
+def known_services():
+    if not _project:
+        load_project()
+    return _project['services']
 
 
 def container_states():
-    """service -> {state, health, status, exit_code} (latest container per service)."""
-    rc, out, err = compose('ps', '-a', '--format', 'json')
-    if rc != 0:
-        raise RuntimeError(err.strip())
+    """service -> {state, health, status, exit_code} (latest container per service).
+    Plain `docker ps` filtered by the compose project label: ~0.3 s instead of ~1.8 s for `compose ps`."""
+    known_services()
+    r = subprocess.run(['docker', 'ps', '-a', '--filter', f'label=com.docker.compose.project={_project["name"]}',
+                        '--format', '{{json .}}'], capture_output=True, text=True, timeout=15)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip())
     states = {}
-    for line in out.splitlines():
-        line = line.strip()
-        if not line:
+    for line in r.stdout.splitlines():
+        c = json.loads(line)
+        labels = c.get('Labels', '')
+        svc = re.search(r'(?:^|,)com\.docker\.compose\.service=([^,]+)', labels)
+        if not svc or 'com.docker.compose.oneoff=True' in labels:   # skip `compose run` containers
             continue
-        rows = json.loads(line)
-        for c in rows if isinstance(rows, list) else [rows]:   # older compose: one JSON array
-            if 'com.docker.compose.oneoff=True' in c.get('Labels', ''):
-                continue   # `compose run` containers
-            states[c['Service']] = {'state': c.get('State', ''), 'health': c.get('Health', ''),
-                                    'status': c.get('Status', ''), 'exit_code': c.get('ExitCode', 0)}
+        health = c.get('HealthStatus', '')
+        exited = re.match(r'Exited \((-?\d+)\)', c.get('Status', ''))
+        states[svc.group(1)] = {'state': c.get('State', ''), 'health': '' if health == 'none' else health,
+                                'status': c.get('Status', ''), 'exit_code': int(exited.group(1)) if exited else 0}
     return states
 
 
@@ -102,16 +119,56 @@ def tcp_ok(host, port, timeout=1.0):
         return False
 
 
+def fp_probe(host, port):
+    """Health of fp_pose_service.py (renee_vision_modules) without using the GPU: a request for an
+    unknown object is answered at once with the list of loaded objects.
+    -> {target, host_up, answering, objects, ms, error}"""
+    out = {'target': f'{host}:{port}', 'host_up': False, 'answering': False, 'objects': [], 'ms': None, 'error': ''}
+    req = json.dumps({'object_name': '__cell_admin_probe__', 'rgb_shape': [1, 1, 3], 'depth_shape': [1, 1],
+                      'K': [1, 0, 0, 0, 1, 0, 0, 0, 1], 'min_quality': 1.0}).encode()
+    t0 = time.time()
+    try:
+        s = socket.create_connection((host, int(port)), timeout=2)
+    except ConnectionRefusedError:
+        out.update(host_up=True, error='host up, nothing listening on the port (service stopped, or bound to 127.0.0.1)')
+        return out
+    except (OSError, ValueError) as e:
+        out['error'] = f'host unreachable ({e})'
+        return out
+    out['host_up'] = True
+    try:
+        with s:
+            s.settimeout(5)
+            s.sendall(struct.pack('>I', len(req)) + req + bytes(3) + bytes(4))
+            n = struct.unpack('>I', s.recv(4, socket.MSG_WAITALL))[0]
+            resp = json.loads(s.recv(n, socket.MSG_WAITALL))
+    except (OSError, ValueError, struct.error) as e:
+        out['error'] = f'port open but no valid answer ({e})'
+        return out
+    out['ms'] = round((time.time() - t0) * 1000)
+    out['answering'] = True
+    # shortcut: the protocol has no "list objects" request, so parse the error text; update if it changes.
+    m = re.search(r'known: (\[.*\])', resp.get('error', ''))
+    try:
+        out['objects'] = ast.literal_eval(m.group(1)) if m else []
+    except (ValueError, SyntaxError):
+        pass
+    if not m:
+        out['error'] = f'unexpected answer: {resp}'
+    return out
+
+
 def network_checks():
     env = read_env()
     checks = [
         ('Rover Zenoh router', env.get('VOGUI_IP', '192.168.0.200'), 7447),
         ('UR dashboard', env.get('UR_ROBOT_IP', '192.168.10.10'), 29999),
-        ('FoundationPose', env.get('FP_POSE_HOST', '127.0.0.1'), env.get('FP_POSE_PORT', '7791')),
     ]
-    with ThreadPoolExecutor(len(checks)) as ex:
+    with ThreadPoolExecutor(len(checks) + 1) as ex:
+        fp = ex.submit(fp_probe, env.get('FP_POSE_HOST', '127.0.0.1'), env.get('FP_POSE_PORT', '7791'))
         results = list(ex.map(lambda c: tcp_ok(c[1], c[2]), checks))
-    return [{'name': n, 'target': f'{h}:{p}', 'ok': ok} for (n, h, p), ok in zip(checks, results)]
+        return {'checks': [{'name': n, 'target': f'{h}:{p}', 'ok': ok} for (n, h, p), ok in zip(checks, results)],
+                'fp': fp.result(), 'time': time.time()}
 
 
 class Jobs:
@@ -205,12 +262,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, code, body, ctype='application/json'):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
-        self.send_response(code)
-        self.send_header('Content-Type', ctype)
-        self.send_header('Cache-Control', 'no-store')
-        self.send_header('Content-Length', str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.send_response(code)
+            self.send_header('Content-Type', ctype)
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            pass   # the browser left (page reload / tab closed) before the answer
 
     def _host_ok(self):
         # DNS-rebinding guard: only answer requests addressed to this server by IP/localhost.
@@ -263,7 +323,7 @@ def main():
     ap.add_argument('--host', default='127.0.0.1', help='bind address (default 127.0.0.1; no auth, keep it local)')
     ap.add_argument('--port', type=int, default=8099)
     a = ap.parse_args()
-    known_services()   # fail now if docker compose can't read the project
+    load_project()   # fail now if docker compose can't read the project
     Handler.allowed_hosts = {'127.0.0.1', 'localhost', '::1', a.host, socket.gethostname()}
     if a.host == '0.0.0.0':
         # this host's addresses, read once: re-run the server after changing network

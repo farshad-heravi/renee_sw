@@ -69,6 +69,11 @@
 <main>
   <section id="phases"></section>
   <section class="side">
+    <div class="card"><h2>2 · GPU workstation: FoundationPose<span class="sp"></span><span id="fpbadge" class="badge off">…</span></h2>
+      <table id="fp"></table>
+      <div class="note" style="padding-bottom:8px">Runs on the workstation, not here. Start it there:
+        <code>docker compose --profile vision-fp up -d vision-fp-pose</code> (with <code>FP_POSE_BIND</code> in its .env).</div>
+    </div>
     <div class="card">
       <h2><span id="logtitle">Logs</span><span class="sp"></span>
         <label style="font-weight:400;font-size:12px"><input type="checkbox" id="follow" checked> follow</label>
@@ -153,10 +158,30 @@ async function refresh() {
   try { render(await api('/api/status')); }
   catch (e) { $('updated').textContent = 'server unreachable: ' + e.message; }
 }
+function renderFp(fp, t) {
+  const [cls, label] = fp.answering && fp.objects.length ? ['ok', 'ready'] : fp.answering ? ['warn', 'no objects']
+                     : fp.host_up ? ['bad', 'service down'] : ['bad', 'host unreachable'];
+  const fpOk = cls === 'ok';
+  $('fpbadge').className = 'badge ' + cls; $('fpbadge').textContent = label;
+  const yn = v => `<span class="badge ${v ? 'ok' : 'bad'}">${v ? 'yes' : 'no'}</span>`;
+  $('fp').innerHTML = [
+    ['Address (FP_POSE_HOST)', `<code>${esc(fp.target)}</code>`],
+    ['Workstation reachable', yn(fp.host_up)],
+    ['Service answering', yn(fp.answering)],
+    ['Objects loaded', fp.objects.length ? esc(fp.objects.join(', ')) : '—'],
+    ['Response time', fp.ms === null ? '—' : fp.ms + ' ms'],
+    ...(fp.error && !fpOk ? [['Problem', `<span style="color:var(--bad)">${esc(fp.error)}</span>`]] : []),
+    ['Checked', new Date(t * 1000).toLocaleTimeString()],
+  ].map(([k, v]) => `<tr><td class="st" style="width:46%">${k}</td><td>${v}</td></tr>`).join('');
+  return fpOk;
+}
 async function refreshChecks() {
   try {
-    $('checks').innerHTML = (await api('/api/checks')).map(c =>
-      `<span class="badge ${c.ok ? 'ok' : 'bad'}" title="TCP ${esc(c.target)}">${esc(c.name)} ${c.ok ? '✓' : '✗'}</span>`).join('');
+    const d = await api('/api/checks');
+    const fpOk = renderFp(d.fp, d.time);
+    $('checks').innerHTML = d.checks.map(c =>
+      `<span class="badge ${c.ok ? 'ok' : 'bad'}" title="TCP ${esc(c.target)}">${esc(c.name)} ${c.ok ? '✓' : '✗'}</span>`).join('') +
+      `<span class="badge ${fpOk ? 'ok' : 'bad'}" title="${esc(d.fp.target)}">FoundationPose ${fpOk ? '✓' : '✗'}</span>`;
   } catch (e) { $('checks').innerHTML = `<span class="badge bad">checks failed</span>`; }
 }
 async function act(action, services, envId) {
@@ -177,10 +202,11 @@ async function loadLogs(scroll) {
   if (scroll || atBottom) pre.scrollTop = pre.scrollHeight;
 }
 
-refresh(); refreshChecks();
-setInterval(refresh, 3000);
-setInterval(refreshChecks, 10000);
-setInterval(() => { if ($('follow').checked) loadLogs(false); }, 3000);
+// Each poll waits for its previous answer: no pile-up when docker or the network is slow.
+function poll(fn, ms) { (async function loop() { await fn(); setTimeout(loop, ms); })(); }
+poll(refresh, 3000);
+poll(refreshChecks, 10000);
+poll(() => $('follow').checked ? loadLogs(false) : null, 3000);
 </script>
 </body>
 </html>

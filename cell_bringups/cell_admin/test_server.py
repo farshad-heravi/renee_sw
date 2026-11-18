@@ -30,3 +30,20 @@ services = s.known_services()   # needs docker compose
 missing = [x for p in s.PHASES for x in p['services'] if x not in services]
 assert not missing, f'phase services not in docker-compose.yaml: {missing}'
 print('ok')
+
+# fp_probe against a fake fp_pose_service (same framing), then a closed port.
+import json, socket, struct, threading
+srv = socket.socket(); srv.bind(('127.0.0.1', 0)); srv.listen(1)
+def fake():
+    c, _ = srv.accept()
+    n = struct.unpack('>I', c.recv(4, socket.MSG_WAITALL))[0]
+    c.recv(n + 3 + 4, socket.MSG_WAITALL)
+    r = json.dumps({'ok': False, 'error': "unknown object 'x'; known: ['transversal9', 'vertical3']"}).encode()
+    c.sendall(struct.pack('>I', len(r)) + r); c.close()
+threading.Thread(target=fake, daemon=True).start()
+p = s.fp_probe('127.0.0.1', srv.getsockname()[1])
+assert p['answering'] and p['objects'] == ['transversal9', 'vertical3'], p
+port = srv.getsockname()[1]; srv.close()
+p = s.fp_probe('127.0.0.1', port)
+assert p['host_up'] and not p['answering'] and 'nothing listening' in p['error'], p
+print('fp_probe ok')
