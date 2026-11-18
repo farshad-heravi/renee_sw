@@ -85,6 +85,11 @@ arm-action-servers ─► move_group ─► ur_robot_driver ─► UR
 Clamps: 1 `pointer_tester` (FRONT), 2 `disc_2` (FRONT), 3 `rg6_tool` (REAR), 4 `suction_cup` (REAR).
 Requires `UR_END_EFFECTOR=none` and the initial state in `tool_scene_real.yaml` matching reality.
 
+`ur-zenoh` defaults to `UR_STATIC_MAP_TF=false`: the rover and `localize-zenoh` provide
+`robot_map → robot_base_footprint`. **To test only the arm** (no rover stack, no `localize-zenoh`), start
+it with `UR_STATIC_MAP_TF=true docker compose up ur-zenoh` so MoveIt gets a static `robot_map`. Never use
+`true` together with `localize-zenoh`: two publishers of the same frame make the arm TF jump.
+
 ## 3. Grasping with detection (RG6 or suction cup)
 
 Bring up (on top of the base, with the tool already on the arm):
@@ -92,6 +97,21 @@ Bring up (on top of the base, with the tool already on the arm):
 ```bash
 docker compose --profile vision-fp up -d vision-fp-pose          # FoundationPose on 127.0.0.1:7791
 ARM_START_DETECT_6D_POSE=true docker compose up ur-zenoh         # adds /detect_6d_pose
+```
+
+FoundationPose on the GPU workstation instead (`192.168.10.103`):
+
+```bash
+# on the workstation (same renee_sw clone):
+FP_POSE_BIND=192.168.10.103 docker compose --profile vision-fp up -d vision-fp-pose
+# on the cell PC: check, then point the client at it
+timeout 3 bash -c '</dev/tcp/192.168.10.103/7791' && echo FP up
+FP_POSE_HOST=192.168.10.103 ARM_START_DETECT_6D_POSE=true docker compose up ur-zenoh
+```
+
+`arm-action-servers-zenoh` logs `FoundationPose reachable at ...` or an `ERROR: ... NOT reachable` line at start.
+
+```bash
 docker compose up camera-server-zenoh gripper-zenoh localize-zenoh
 BT_FILE=grasp_detected_object.xml \
 BT_BLACKBOARD="object_name=transversal9;grasp_offset=0,0,-0.045;open_width=30;relocalize=true;use_ready_pose=false;return_to_safe=false" \

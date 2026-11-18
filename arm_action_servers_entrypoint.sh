@@ -48,6 +48,13 @@ if [ "${ARM_START_CAMERA_PLACEMENT:-false}" = "true" ]; then
     -r /robot/joint_states:=${CAMERA_PLACEMENT_JOINT_STATES_TOPIC:-/robot/joint_states} &
 fi
 if [ "${ARM_START_DETECT_6D_POSE:-false}" = "true" ]; then
+  fp="${FP_POSE_HOST:-127.0.0.1}:${FP_POSE_PORT:-7791}"
+  # FoundationPose may run on another machine: say loudly if it isn't up instead of failing per goal.
+  if timeout 3 bash -c "</dev/tcp/${fp%:*}/${fp#*:}" 2>/dev/null; then
+    echo "[arm-action-servers] FoundationPose reachable at $fp"
+  else
+    echo "[arm-action-servers] ERROR: FoundationPose NOT reachable at $fp, /detect_6d_pose will fail" >&2
+  fi
   ros2 run renee_action_servers detect_6d_pose_server.py --ros-args \
     -r __node:=detect_6d_pose_server -p use_sim_time:="$sim_time" \
     -p fp_host:="${FP_POSE_HOST:-127.0.0.1}" -p fp_port:="${FP_POSE_PORT:-7791}" \
