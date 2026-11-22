@@ -191,6 +191,9 @@ x-zenoh-real: &zenoh_real
     # ur-zenoh: the rover and localize-zenoh own robot_map -> robot_base_footprint, so no static
     # chain by default. Arm-only test without the rover stack: UR_STATIC_MAP_TF=true.
     UR_STATIC_MAP_TF: ${UR_STATIC_MAP_TF:-false}
+    # healthcheck.sh wait_for_ros timeout. Over the Teltonika link a probe takes ~2.5-2.9 s, so the
+    # default 3 s made zenoh-router flap between healthy and unhealthy (Docker's own limit is 20 s).
+    HEALTHCHECK_TIMEOUT: ${HEALTHCHECK_TIMEOUT:-10}
 
 # All healthchecks shell out to renee_bringup_utils' wait_for_ros (built into
 # /renee/install by the `builder` service).

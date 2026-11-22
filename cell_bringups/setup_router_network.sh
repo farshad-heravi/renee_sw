@@ -23,7 +23,8 @@ set -euo pipefail
 
 ROUTER_NET=192.168.10        # TP-Link LAN /24 prefix
 ROUTER_GW=192.168.10.1
-TELTONIKA_IP=192.168.10.2    # Teltonika's wifi-client address on RENEE_5G
+TELTONIKA_IP=192.168.10.2    # Teltonika wifi-client address on RENEE_5G: static on the Teltonika (interface ifWan1),
+                             # not DHCP (a DHCP lease, e.g. .105, breaks this route; set 2026-11-18)
 ROVER_NET=192.168.0.0/24
 ENV_FILE="$(cd "$(dirname "$0")" && pwd)/../.env"
 
