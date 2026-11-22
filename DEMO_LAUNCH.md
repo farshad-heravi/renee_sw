@@ -24,8 +24,8 @@ Internet ── TP-Link 192.168.10.1 ─┬─ demo PC        192.168.10.x   (ca
 
 | Machine | Runs |
 |---|---|
-| Demo PC (NVIDIA GPU) | every `*-zenoh` service, `vision-screw-pose-zenoh` (YOLO, GPU), RViz |
-| GPU workstation | `vision-fp-pose` (FoundationPose); twin + Renato (`twin-zenoh`, `dot-zenoh`, Ollama), see Phase 9. Env: `.env_ws` |
+| Demo PC (NVIDIA GPU) | every `*-zenoh` service (twin included), `vision-screw-pose-zenoh` (YOLO, GPU), RViz |
+| GPU workstation | `vision-fp-pose` (FoundationPose); Renato (`zenoh-router`, `dot-zenoh`, Ollama), see Phase 9. Env: `.env_ws` |
 | Rover PC | its own ROS 2 (Zenoh, domain 38): drivers, lasers, odometry, its router |
 | Jetson | `camera_link_service` (ZED → TCP), started by `jetson-code-sync` |
 
@@ -184,28 +184,41 @@ ros2 action send_goal --feedback /detect_screw renee_action_servers/action/Detec
 
 ## Phase 9: digital twin + Renato
 
-```bash
-docker compose up -d dot-zenoh              # pulls twin-zenoh
-```
+The twin runs on the **demo PC**; Renato (page + LLM) on the **GPU workstation**, opened from the demo PC's browser.
 
-**Check:** `twin-zenoh` **healthy** (`/renee_twin/state`); Renato at `http://127.0.0.1:8765`. It uses Ollama on
-the host (`127.0.0.1:11434`) if a model is there, otherwise its rules (`DOT_ARGS=--no-llm` forces rules).
-
-**Renato on the GPU workstation, opened from the demo PC.** Its environment is the committed
-[`.env_ws`](.env_ws) (FoundationPose bind, rover router, map v5 / dock, `DOT_ARGS=--host 0.0.0.0`; no secrets):
+**Demo PC:**
 
 ```bash
-cp .env_ws .env                                # on the workstation; compose reads only .env
-sudo ./cell_bringups/setup_router_network.sh   # route to the rover LAN through the Teltonika
-docker compose up -d dot-zenoh                 # pulls zenoh-router and twin-zenoh; Ollama local there
+docker compose up -d twin-zenoh
 ```
 
-- Open `http://192.168.10.103:8765` on the demo PC. The 3-D twin inside it comes from meshcat on
-  `192.168.10.103:7000` (the page rewrites meshcat's `127.0.0.1` URL to the host it was loaded from).
+**Workstation** (once: `cp .env_ws .env`, see [`.env_ws`](.env_ws); Ollama >= 0.40.17 with
+`ollama pull qwen3-vl:4b-instruct`, the model in `renee_dot/config/dot.json`):
+
+```bash
+docker compose up -d zenoh-router               # linked to the demo PC's router (VOGUI_ZENOH_ENDPOINT)
+docker compose up -d --no-deps dot-zenoh        # not twin-zenoh: the demo PC's twin is the only one
+```
+
+**Check:**
+- `twin-zenoh` **healthy** on the demo PC (`/renee_twin/state`).
+- `docker compose logs dot-zenoh` on the workstation names the model `qwen3-vl:4b-instruct at
+  http://127.0.0.1:11434/v1`, not "rules only".
+- `http://192.168.10.103:8765` opens on the demo PC, the 3-D twin included (meshcat on
+  `192.168.10.103:7000`; the page rewrites meshcat's `127.0.0.1` URL to the host it was loaded from).
+
+Notes:
+- The workstation has no route to the rover LAN: its router talks to the demo PC's router
+  (`tcp/192.168.10.102:7447`). If the demo PC's IP changes, update `VOGUI_ZENOH_ENDPOINT` there.
+- The workstation's `zenoh-router` shows **unhealthy**: its healthcheck looks for rover odom, which it doesn't
+  see through two routers. Expected, hence `--no-deps` (`dot-zenoh` waits for a healthy twin otherwise) and
+  `ZENOH_WATCHDOG=false` (the watchdog would restart the router every ~40 s).
+- Never start `twin-zenoh` on both PCs: two twins publish `/renee_twin/state`.
 - If the workstation runs a firewall: `sudo ufw allow from 192.168.10.0/24 to any port 8765,7000 proto tcp`.
-- Run `twin-zenoh` / `dot-zenoh` on **one** PC only: two twins both publish `/renee_twin/state`.
 - The page has no login: anyone on `192.168.10.0/24` can open it and press Confirm. Confirm only writes
   `/renee_dot/operator_report` and `/renee_dot/branch_choice` and never commands the robot.
+- Without the workstation, `docker compose up -d dot-zenoh` on the demo PC runs it all there
+  (`http://127.0.0.1:8765`, rules only unless an Ollama model is on the demo PC).
 
 ## Phase 10: run the demo BT
 
