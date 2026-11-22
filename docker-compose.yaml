@@ -115,6 +115,7 @@ x-gazebo-simulation: &simulation
     - ./ur_real_entrypoint.sh:/ur_real_entrypoint.sh:ro
     # ROS 2 rover over Zenoh (x-zenoh-real services); scripts kept in zenoh/.
     - ./zenoh/localize_zenoh_entrypoint.sh:/localize_zenoh_entrypoint.sh:ro
+    - ./zenoh/slam_zenoh_entrypoint.sh:/slam_zenoh_entrypoint.sh:ro
     - ./zenoh/navigation_zenoh_entrypoint.sh:/navigation_zenoh_entrypoint.sh:ro
     - ./zenoh/rover_clock_sync.sh:/rover_clock_sync.sh:ro
     - ./zenoh/zenoh_router_entrypoint.sh:/zenoh_router_entrypoint.sh:ro
@@ -478,6 +479,23 @@ services:
         condition: service_healthy
     healthcheck:
       <<: *healthcheck_defaults
+      test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
+             "tf", "robot_map", "robot_odom"]
+      start_period: 60s
+  # Real-robot 2D mapping (slam_toolbox mapping mode, mapper_params_online_async_real.yaml) over Zenoh.
+  # Stop localize-zenoh and navigate-zenoh first (both would publish robot_map -> robot_odom); the map
+  # origin is the rover's pose at start (docking station). Drive with the pad; save as in the entrypoint.
+  #   docker compose stop navigate-zenoh localize-zenoh && docker compose up -d slam-zenoh
+  slam-zenoh:
+    <<: *zenoh_real
+    command: /slam_zenoh_entrypoint.sh
+    depends_on:
+      zenoh-router:
+        condition: service_healthy
+      rover-clock-sync:
+        condition: service_started
+    healthcheck:
+      <<: *healthcheck_real
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
              "tf", "robot_map", "robot_odom"]
       start_period: 60s
