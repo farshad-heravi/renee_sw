@@ -32,6 +32,7 @@ setup(
             'wait_for_ros = renee_bringup_utils.wait_for_ros:main',
             'scan_footprint_filter = renee_bringup_utils.scan_footprint_filter:main',
             'relocalize_service = renee_bringup_utils.relocalize_service:main',
+            'ur_program_keeper = renee_bringup_utils.ur_program_keeper:main',
         ],
     },
 )
