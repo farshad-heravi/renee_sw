@@ -118,7 +118,7 @@ BT_BLACKBOARD="object_name=transversal9;grasp_offset=0,0,-0.045;open_width=30;re
 docker compose run --rm --no-deps bt-zenoh
 ```
 
-Suction cup: `BT_FILE=grasp_suction_detected.xml BT_IO_CONFIG=io_real.yaml` (no `gripper-zenoh`).
+Suction cup: `BT_FILE=grasp_suction_detected.xml` (no `gripper-zenoh`).
 `localize-zenoh` only with `relocalize=true`.
 
 ```
