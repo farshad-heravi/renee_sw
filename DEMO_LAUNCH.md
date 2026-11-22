@@ -138,7 +138,9 @@ restart these two.
 
 ## Phase 5: arm, tool scene, arm action servers
 
-On the pendant: load and **run the External Control program** (host = `UR_REVERSE_IP`).
+On the pendant: **Remote control** (headless, `UR_HEADLESS_MODE=true` in `.env`): the driver sends the
+control program itself. With `UR_HEADLESS_MODE=false`: load and **run the External Control program**
+(host = `UR_REVERSE_IP`) instead.
 
 ```bash
 docker compose up -d ur-zenoh               # + tool-scene-zenoh + arm-action-servers-zenoh
@@ -149,6 +151,21 @@ docker compose logs arm-action-servers-zenoh | grep FoundationPose
 `FoundationPose reachable at 192.168.10.103:7791` (an `ERROR: ... NOT reachable` line means go back to
 phase 2); the arm in RViz hangs from the rover at its localized pose; `/robot/tools/state` matches what
 is physically on the arm and in the clamps (`tool_scene_real.yaml` initial state).
+
+**Pendant Local -> Remote (headless only).** Switching the pendant to Local (e.g. to jog the arm) stops or
+pauses the control program. Switch back to Remote and wait ~5 s; nothing else to do: `ur_program_keeper`
+(started by `ur_real_entrypoint.sh` inside `ur-zenoh`) resends the program and the trajectory controller
+comes back. It only acts in Remote with the arm powered and safety NORMAL: clear an E-stop / protective
+stop on the pendant first, then it recovers on its own. Check:
+
+```bash
+docker compose logs ur-zenoh | grep ur_program_keeper   # "... -> resending it", "robot program resent"
+```
+
+A motion that was running when you switched is not retried: send it again. With the speed slider at 0%
+in Remote it reads as "paused" and resends every 15 s (harmless, noisy). It relies on two patches in our
+`Universal_Robots_ROS2_Driver` fork (`jazzy-devel`): a stock upstream driver can't resend after the
+switch (C210A0, read-only socket).
 
 ## Phase 6: gripper
 
