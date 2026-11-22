@@ -24,8 +24,8 @@ Internet ── TP-Link 192.168.10.1 ─┬─ demo PC        192.168.10.x   (ca
 
 | Machine | Runs |
 |---|---|
-| Demo PC (NVIDIA GPU) | every `*-zenoh` service, `vision-screw-pose-zenoh` (YOLO, GPU), RViz, twin, Renato |
-| GPU workstation | `vision-fp-pose` (FoundationPose) only |
+| Demo PC (NVIDIA GPU) | every `*-zenoh` service, `vision-screw-pose-zenoh` (YOLO, GPU), RViz |
+| GPU workstation | `vision-fp-pose` (FoundationPose); twin + Renato (`twin-zenoh`, `dot-zenoh`, Ollama), see Phase 9. Env: `.env_ws` |
 | Rover PC | its own ROS 2 (Zenoh, domain 38): drivers, lasers, odometry, its router |
 | Jetson | `camera_link_service` (ZED → TCP), started by `jetson-code-sync` |
 
@@ -190,6 +190,22 @@ docker compose up -d dot-zenoh              # pulls twin-zenoh
 
 **Check:** `twin-zenoh` **healthy** (`/renee_twin/state`); Renato at `http://127.0.0.1:8765`. It uses Ollama on
 the host (`127.0.0.1:11434`) if a model is there, otherwise its rules (`DOT_ARGS=--no-llm` forces rules).
+
+**Renato on the GPU workstation, opened from the demo PC.** Its environment is the committed
+[`.env_ws`](.env_ws) (FoundationPose bind, rover router, map v5 / dock, `DOT_ARGS=--host 0.0.0.0`; no secrets):
+
+```bash
+cp .env_ws .env                                # on the workstation; compose reads only .env
+sudo ./cell_bringups/setup_router_network.sh   # route to the rover LAN through the Teltonika
+docker compose up -d dot-zenoh                 # pulls zenoh-router and twin-zenoh; Ollama local there
+```
+
+- Open `http://192.168.10.103:8765` on the demo PC. The 3-D twin inside it comes from meshcat on
+  `192.168.10.103:7000` (the page rewrites meshcat's `127.0.0.1` URL to the host it was loaded from).
+- If the workstation runs a firewall: `sudo ufw allow from 192.168.10.0/24 to any port 8765,7000 proto tcp`.
+- Run `twin-zenoh` / `dot-zenoh` on **one** PC only: two twins both publish `/renee_twin/state`.
+- The page has no login: anyone on `192.168.10.0/24` can open it and press Confirm. Confirm only writes
+  `/renee_dot/operator_report` and `/renee_dot/branch_choice` and never commands the robot.
 
 ## Phase 10: run the demo BT
 

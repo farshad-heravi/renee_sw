@@ -9,6 +9,7 @@
 # LLM: Ollama on the host's 127.0.0.1:11434 (host network); without it Renato uses its rules.
 # Env: TWIN_ROOT (default /renee/src/renee_sw/renee_twin), DOT_PORT (8765),
 # DOT_ARGS (extra run_dot.py flags, e.g. "--no-llm --session cell1").
+# Other PCs' browsers: DOT_ARGS="--host 0.0.0.0" (page :DOT_PORT, twin iframe :7000 on this host).
 set -e
 cd /renee
 source install/setup.bash
