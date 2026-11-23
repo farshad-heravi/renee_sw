@@ -116,3 +116,15 @@
 [submodule "renee_twin"]
 	path = renee_twin
 	url = git@gitlab.iit.it:ndf001/RENEE/renee_twin.git
+[submodule "renee_air"]
+	path = renee_air
+	url = git@gitlab.iit.it:ndf001/RENEE/renee_air.git
+	branch = zed2i-ur15
+[submodule "cad_registration"]
+	path = cad_registration
+	url = git@gitlab.iit.it:ndf001/RENEE/renee_cad_registration.git
+	branch = zed2i-ur15
+[submodule "renee_dot"]
+	path = renee_dot
+	url = git@gitlab.iit.it:ndf001/RENEE/renee_dot.git
+	branch = main

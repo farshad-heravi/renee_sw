@@ -31,6 +31,11 @@ if [ ! -f "$UR_KINEMATICS_FILE" ]; then
     echo "[ur-real] WARNING: $UR_KINEMATICS_FILE not found, using NOMINAL $UR_TYPE kinematics" >&2
     UR_KINEMATICS_FILE=$(ros2 pkg prefix ur_description)/share/ur_description/config/${UR_TYPE}/default_kinematics.yaml
 fi
+# Headless: switching the pendant Local -> Remote kills the driver's program; this
+# resends it once the arm is back in Remote, powered and safety NORMAL.
+if [ "${UR_HEADLESS_MODE:-true}" = "true" ]; then
+    ur_program_keeper &
+fi
 # rover_frame_aliases: legacy ROS1 rover frame aliases (launch default, kept for
 # ur-real); ur-zenoh sets ROVER_FRAME_ALIASES=false since the ROS 2 rover publishes
 # robot_*_base_wheel and the docking contact itself.

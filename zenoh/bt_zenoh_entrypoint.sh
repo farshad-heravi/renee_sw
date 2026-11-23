@@ -8,7 +8,8 @@
 # BT_CAPTURE_SESSION_DIR (capture_session_dir): empty = new data/scan_sessions/<experiment>_<stamp>,
 #   a bare name = data/scan_sessions/<name>, an absolute path as is.
 # BT_GRIPPER_CONFIG, BT_IO_CONFIG, BT_TOOL_OBJECTS_CONFIG, BT_STATIC_FRAMES_CONFIG: Arcelik skill configs, file
-#   names in renee_behavior_tree/config/ or absolute paths (empty: node default). BT_STATIC_FRAMES_CONFIG
+#   names in renee_behavior_tree/config/ or absolute paths (compose defaults: grippers_real.yaml, io_real.yaml;
+#   empty: node default = *_sim.yaml). BT_STATIC_FRAMES_CONFIG
 #   defaults to none and BT_LOAD_TOOL_OBJECTS to false: the packaged tool_stations.yaml / tool_objects_*.yaml
 #   describe the sim v2 rack, and tool-scene-zenoh already puts the real tools in the planning scene.
 # BT_EXTRA_ARGS: extra `--ros-args` tokens, word-split (e.g. "-p foo:=1").

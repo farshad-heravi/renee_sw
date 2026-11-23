@@ -29,6 +29,9 @@ x-gazebo-simulation: &simulation
     # (map_server) + maps/${SIM_MAP}.posegraph/.data (slam_toolbox). Must match
     # GZ_WORLD: renee_room <-> renee_room, campetella <-> renee_environment.
     SIM_MAP: ${SIM_MAP:-renee_room}
+    # Saved map for the real-robot `localize-real` / `localize-zenoh` services:
+    # maps/${REAL_MAP}.yaml (map_server) + maps/${REAL_MAP}.posegraph/.data (slam_toolbox).
+    REAL_MAP: ${REAL_MAP:-real_robot_environment_v4}
     ROBOT: rbvogui
     ROBOT_MODEL: rbvogui_plus
     RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
@@ -122,6 +125,7 @@ x-gazebo-simulation: &simulation
     - ./ur_real_entrypoint.sh:/ur_real_entrypoint.sh:ro
     # ROS 2 rover over Zenoh (x-zenoh-real services); scripts kept in zenoh/.
     - ./zenoh/localize_zenoh_entrypoint.sh:/localize_zenoh_entrypoint.sh:ro
+    - ./zenoh/slam_zenoh_entrypoint.sh:/slam_zenoh_entrypoint.sh:ro
     - ./zenoh/navigation_zenoh_entrypoint.sh:/navigation_zenoh_entrypoint.sh:ro
     - ./zenoh/rover_clock_sync.sh:/rover_clock_sync.sh:ro
     - ./zenoh/zenoh_router_entrypoint.sh:/zenoh_router_entrypoint.sh:ro
@@ -135,6 +139,7 @@ x-gazebo-simulation: &simulation
     - ./zenoh/scan_generator_entrypoint.sh:/scan_generator_entrypoint.sh:ro
     - ./zenoh/gripper_zenoh_entrypoint.sh:/gripper_zenoh_entrypoint.sh:ro
     - ./zenoh/twin_zenoh_entrypoint.sh:/twin_zenoh_entrypoint.sh:ro
+    - ./zenoh/dot_zenoh_entrypoint.sh:/dot_zenoh_entrypoint.sh:ro
 
 x-healthcheck-defaults: &healthcheck_defaults
   interval: 5s
@@ -194,6 +199,12 @@ x-zenoh-real: &zenoh_real
     ROVER_STOP_LOCALIZATION: ${ROVER_STOP_LOCALIZATION:-true}
     ROVER_FRAME_ALIASES: ${ROVER_FRAME_ALIASES:-false}
     UR_ROS2_ROVER: "true"
+    # ur-zenoh: the rover and localize-zenoh own robot_map -> robot_base_footprint, so no static
+    # chain by default. Arm-only test without the rover stack: UR_STATIC_MAP_TF=true.
+    UR_STATIC_MAP_TF: ${UR_STATIC_MAP_TF:-false}
+    # healthcheck.sh wait_for_ros timeout. Over the Teltonika link a probe takes ~2.5-2.9 s, so the
+    # default 3 s made zenoh-router flap between healthy and unhealthy (Docker's own limit is 20 s).
+    HEALTHCHECK_TIMEOUT: ${HEALTHCHECK_TIMEOUT:-10}
 
 # All healthchecks shell out to renee_bringup_utils' wait_for_ros (built into
 # /renee/install by the `builder` service).
@@ -213,7 +224,7 @@ x-vision: &vision
   network_mode: host
   ipc: host
   privileged: true
-  environment:
+  environment: &vision_env
     ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
     NVIDIA_VISIBLE_DEVICES: all
     NVIDIA_DRIVER_CAPABILITIES: all
@@ -485,6 +496,23 @@ services:
         condition: service_healthy
     healthcheck:
       <<: *healthcheck_defaults
+      test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
+             "tf", "robot_map", "robot_odom"]
+      start_period: 60s
+  # Real-robot 2D mapping (slam_toolbox mapping mode, mapper_params_online_async_real.yaml) over Zenoh.
+  # Stop localize-zenoh and navigate-zenoh first (both would publish robot_map -> robot_odom); the map
+  # origin is the rover's pose at start (docking station). Drive with the pad; save as in the entrypoint.
+  #   docker compose stop navigate-zenoh localize-zenoh && docker compose up -d slam-zenoh
+  slam-zenoh:
+    <<: *zenoh_real
+    command: /slam_zenoh_entrypoint.sh
+    depends_on:
+      zenoh-router:
+        condition: service_healthy
+      rover-clock-sync:
+        condition: service_started
+    healthcheck:
+      <<: *healthcheck_real
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
              "tf", "robot_map", "robot_odom"]
       start_period: 60s
@@ -930,6 +958,22 @@ services:
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
              "topic", "/renee_twin/state"]
       start_period: 30s
+  # Renato, the operator's interface (renee_dot submodule): page on http://127.0.0.1:${DOT_PORT:-8765}
+  # (what happens, why, what next; questions; REBA; live 3-D twin). Reads twin-zenoh, writes only the
+  # proposed /renee_dot/operator_report and /renee_dot/branch_choice (no subscriber yet). Never moves the robot.
+  #   docker compose up dot-zenoh          (starts twin-zenoh too)
+  # LLM: Ollama on the host (127.0.0.1:11434), else rules. DOT_ARGS: extra run_dot.py flags (--no-llm, --session).
+  dot-zenoh:
+    <<: *zenoh_real
+    command: /dot_zenoh_entrypoint.sh
+    environment:
+      <<: *zenoh_real_env
+      TWIN_ROOT: ${TWIN_ROOT:-}
+      DOT_PORT: ${DOT_PORT:-8765}
+      DOT_ARGS: ${DOT_ARGS:-}
+    depends_on:
+      twin-zenoh:
+        condition: service_healthy
   # RViz markers (/scan_trajectory/markers) of any scan trajectory published on /scan_trajectory by
   # any generator. SCAN_MARKERS_TRAJECTORY_FILE=<.../trajectories/<date>/<run>/trajectory.yaml> preloads one.
   scan-markers-zenoh:
@@ -987,8 +1031,8 @@ services:
       BT_CAPTURE_SESSION_DIR: ${BT_CAPTURE_SESSION_DIR:-}
       BT_CAPTURE_SOURCE: ${BT_CAPTURE_SOURCE:-action}
       BT_BLACKBOARD: ${BT_BLACKBOARD:-}
-      BT_GRIPPER_CONFIG: ${BT_GRIPPER_CONFIG:-}
-      BT_IO_CONFIG: ${BT_IO_CONFIG:-}
+      BT_GRIPPER_CONFIG: ${BT_GRIPPER_CONFIG:-grippers_real.yaml}
+      BT_IO_CONFIG: ${BT_IO_CONFIG:-io_real.yaml}
       BT_TOOL_OBJECTS_CONFIG: ${BT_TOOL_OBJECTS_CONFIG:-}
       BT_STATIC_FRAMES_CONFIG: ${BT_STATIC_FRAMES_CONFIG:-}
       BT_LOAD_TOOL_OBJECTS: ${BT_LOAD_TOOL_OBJECTS:-false}
@@ -1150,6 +1194,26 @@ services:
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
              "action", "/detect_screw"]
       start_period: 60s
+  # Real-robot (ROS 2 rover over Zenoh) variant of `screw-detection-action-server`. Its vision node is
+  # vision-screw-pose-zenoh (profile "vision"); the hand-eye TF comes from wrist-calibration-tf-zenoh.
+  screw-detection-action-server-zenoh:
+    <<: *zenoh_real
+    command: /screw_detection_entrypoint.sh
+    depends_on:
+      # Zenoh client of the local router (see x-zenoh-real).
+      zenoh-router:
+        condition: service_healthy
+      camera-server-zenoh:
+        condition: service_started
+        required: false
+      wrist-calibration-tf-zenoh:
+        condition: service_started
+        required: false
+    healthcheck:
+      <<: *healthcheck_real
+      test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
+             "action", "/detect_screw"]
+      start_period: 60s
   # /detect_6d_pose (renee_action_servers/scripts/detect_6d_pose_server.py): per sample it captures one RGB-D
   # frame through /capture_camera_frames, sends it to the FoundationPose TCP service (FP_POSE_HOST:FP_POSE_PORT,
   # default 192.168.10.103:7791) and moves T_cam_obj to the goal's target_frame with TF from
@@ -1217,7 +1281,7 @@ services:
   vision-screw-pose:
     <<: *vision
     profiles: ["vision"]
-    command: >-
+    command: &screw_pose_command >-
       bash -lc '
       python3 /opt/robot_platform/docker/check_env.py >/tmp/check.log 2>&1 || { cat /tmp/check.log; exit 2; };
       test -f /workspace/calibration/zed2i_intrinsics.json || { echo "Missing intrinsics. Run: renee_vision_modules/scripts/export_intrinsics.sh"; exit 2; };
@@ -1228,6 +1292,20 @@ services:
       -p intrinsics_path:=/workspace/calibration/zed2i_intrinsics.json
       -p pipeline_config_path:=$$(ros2 pkg prefix screw_pose_ros2)/share/screw_pose_ros2/config/zed2i_pipeline.yaml
       -p camera_pose_frame:=wrist_camera_calibrated_optical_frame'
+  # Real-robot (ROS 2 rover over Zenoh) variant of `vision-screw-pose`, for screw-detection-action-server-zenoh.
+  # Needs rmw_zenoh_cpp in the vision image (rebuild: docker compose --profile vision build vision-screw-pose).
+  vision-screw-pose-zenoh:
+    <<: *vision
+    profiles: ["vision"]
+    environment:
+      <<: *vision_env
+      RMW_IMPLEMENTATION: rmw_zenoh_cpp
+      ROS_DOMAIN_ID: ${VOGUI_ROS_DOMAIN_ID:-38}
+      ZENOH_CONFIG_OVERRIDE: *zenoh_session
+    depends_on:
+      zenoh-router:
+        condition: service_healthy
+    command: *screw_pose_command
   # fully automatic 6D pose: docker compose --profile vision-fp run --rm vision-fp-auto --data ... --cad ... --out ...
   vision-fp-auto:
     <<: *vision_fp
@@ -1243,9 +1321,9 @@ services:
     profiles: ["vision-fp"]
     restart: unless-stopped
     entrypoint: ["/entrypoint.sh", "python3", "/opt/robot_platform/workspace/python/fp_auto/fp_pose_service.py"]
-    # Loopback only: the client (/detect_6d_pose in arm-action-servers-zenoh) runs on this host and
-    # the protocol has no authentication.
-    command: ["--host", "127.0.0.1", "--port", "7791", "--objects", "/workspace/models/fp_objects.yaml"]
+    # Loopback by default: the protocol has no authentication. On the GPU workstation serving the cell
+    # PC, set FP_POSE_BIND to its cell-LAN IP (192.168.10.103), not 0.0.0.0.
+    command: ["--host", "${FP_POSE_BIND:-127.0.0.1}", "--port", "7791", "--objects", "/workspace/models/fp_objects.yaml"]
 volumes:
   tmp:
   gz_fuel_cache:

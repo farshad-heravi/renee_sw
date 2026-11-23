@@ -85,6 +85,11 @@ arm-action-servers ─► move_group ─► ur_robot_driver ─► UR
 Clamps: 1 `pointer_tester` (FRONT), 2 `hoto_screwdriver` (FRONT, place pre-pose pending), 3 `rg6_tool` (REAR), 4 `suction_cup` (REAR).
 Requires `UR_END_EFFECTOR=none` and the initial state in `tool_scene_real.yaml` matching reality.
 
+`ur-zenoh` defaults to `UR_STATIC_MAP_TF=false`: the rover and `localize-zenoh` provide
+`robot_map → robot_base_footprint`. **To test only the arm** (no rover stack, no `localize-zenoh`), start
+it with `UR_STATIC_MAP_TF=true docker compose up ur-zenoh` so MoveIt gets a static `robot_map`. Never use
+`true` together with `localize-zenoh`: two publishers of the same frame make the arm TF jump.
+
 ## 3. Grasping with detection (RG6 or suction cup)
 
 Bring up (on top of the base, with the tool already on the arm):
@@ -92,6 +97,21 @@ Bring up (on top of the base, with the tool already on the arm):
 ```bash
 docker compose --profile vision-fp up -d vision-fp-pose          # FoundationPose on 127.0.0.1:7791
 ARM_START_DETECT_6D_POSE=true docker compose up ur-zenoh         # adds /detect_6d_pose
+```
+
+FoundationPose on the GPU workstation instead (`192.168.10.103`):
+
+```bash
+# on the workstation (same renee_sw clone):
+FP_POSE_BIND=192.168.10.103 docker compose --profile vision-fp up -d vision-fp-pose
+# on the cell PC: check, then point the client at it
+timeout 3 bash -c '</dev/tcp/192.168.10.103/7791' && echo FP up
+FP_POSE_HOST=192.168.10.103 ARM_START_DETECT_6D_POSE=true docker compose up ur-zenoh
+```
+
+`arm-action-servers-zenoh` logs `FoundationPose reachable at ...` or an `ERROR: ... NOT reachable` line at start.
+
+```bash
 docker compose up camera-server-zenoh gripper-zenoh localize-zenoh
 BT_FILE=grasp_detected_object.xml \
 BT_BLACKBOARD="object_name=transversal9;grasp_offset=0,0,-0.045;open_width=30;relocalize=true;use_ready_pose=false;return_to_safe=false" \
@@ -114,7 +134,7 @@ BT_BLACKBOARD="<the BT_BLACKBOARD line of the servo_grasp_place.xml header>" \
 docker compose up bt-zenoh
 ```
 
-Suction cup: `BT_FILE=grasp_suction_detected.xml BT_IO_CONFIG=io_real.yaml` (no `gripper-zenoh`).
+Suction cup: `BT_FILE=grasp_suction_detected.xml` (no `gripper-zenoh`).
 `localize-zenoh` only with `relocalize=true`.
 
 ```
@@ -145,6 +165,52 @@ bt-zenoh (grasp_detected_object.xml)
 
 The detection is in `robot_base_link`: independent of localization while the base is still. The arm
 must be still and looking at the object while detecting.
+
+## 3b. Screw detection (`/detect_screw`)
+
+Bring up the base (for the arm TF) + the camera link (first time: `docker compose run --rm jetson-ssh-setup`), then:
+
+```bash
+docker compose --profile vision up -d vision-screw-pose-zenoh   # YOLO screw node, GPU
+docker compose up screw-detection-action-server-zenoh           # also starts camera-server-zenoh, wrist-calibration-tf-zenoh
+```
+
+The vision image needs `rmw_zenoh_cpp` (in `renee_vision_modules/docker/Dockerfile` since `9f21fdd`). After
+pulling, rebuild it with `docker compose --profile vision build vision-screw-pose`; the node's code is copied
+into the image at build time, so a code change also needs a rebuild.
+
+```
+client (Python script | BT DetectScrew)
+   │ /detect_screw {target_class: M6, num_samples: 5}
+   ▼
+screw-detection-action-server-zenoh, per sample:
+   ├─ /capture_camera_frames ─────────► camera-server-zenoh ─► Jetson ZED
+   ├─ /camera_frame/{rgb,depth}/... ──► vision-screw-pose-zenoh (YOLO + depth)
+   │                                         │ /screw_pose/metadata_json (pose in wrist_camera_calibrated_optical_frame)
+   ◄─────────────────────────────────────────┘
+   └─ TF camera → robot_arm_base ─────► wrist-calibration-tf-zenoh (hand-eye) + ur-zenoh (arm)
+   ▼
+averaged PoseStamped in robot_arm_base (rejected if the samples spread > 5 mm RMS)
+```
+
+| Module | Input | Output |
+|---|---|---|
+| `screw-detection-action-server-zenoh` | `DetectScrew` goal (`target_class` M4/M5/M6 or empty, `target_track_id`, `num_samples`, `min_confidence`, `timeout_sec`); `screw_pose_action.yaml` | `pose` (in `robot_arm_base`), `class_name`, `track_id`, `confidence`, `position_std_m` |
+| `vision-screw-pose-zenoh` | `/camera_frame/{rgb,depth}/image_raw`, `screw_detection/best.pt`, `zed2i_intrinsics.json` | `/screw_pose/metadata_json` |
+| `camera-server-zenoh` | Capture goal (one frame per sample, ~5 s through the Jetson link) | One RGB-D frame |
+| `wrist-calibration-tf-zenoh` | Saved calibration | TF `robot_arm_tool0 → wrist_camera_calibrated_optical_frame` |
+
+Test from a shell on the Zenoh graph (`docker compose run --rm ros-terminal-zenoh`):
+
+```bash
+ros2 action send_goal --feedback /detect_screw renee_action_servers/action/DetectScrew \
+  "{target_class: M6, num_samples: 5}"
+```
+
+A client outside the containers must use the same middleware: `RMW_IMPLEMENTATION=rmw_zenoh_cpp`,
+`ROS_DOMAIN_ID=38`, `ZENOH_CONFIG_OVERRIDE='mode="client";connect/endpoints=["tcp/127.0.0.1:7447"]'`.
+`screw-detection-action-server` and `vision-screw-pose` (no `-zenoh`) are the CycloneDDS, domain 0
+variants and cannot see the Zenoh stack.
 
 ## 4. Mapping (Campetella scan)
 
@@ -199,19 +265,20 @@ A failing pose is skipped; the run ends when the queue is empty.
 
 ● = required, ○ = optional
 
-| Service | Frames | Tool change | Grasping | Mapping |
-|---|:-:|:-:|:-:|:-:|
-| `zenoh-router`, `rover-clock-sync` | ● | ● | ● | ● |
-| `ur-zenoh`, `tool-scene-zenoh`, `arm-action-servers-zenoh` | ○ | ● | ● (+ `DETECT_6D_POSE`) | ● |
-| `jetson-*` + `camera-server-zenoh` | ● | | ● | ● |
-| `wrist-calibration-tf-zenoh` | ○ | | ○ | ● |
-| `gripper-zenoh` | | ○ | ● (RG6) | |
-| `vision-fp-pose` | | | ● | |
-| `localize-zenoh` | | | ○ (relocalize) | ● |
-| `navigate-zenoh` | | | | ● |
-| `campetella-zenoh`, `scan-generator-zenoh`, `scan-markers-zenoh` | | | | ● (markers ○) |
-| `bt-zenoh` | | ● `tool_exchange.xml` | ● `grasp_*.xml` | ● `execute_scan_trajectory.xml` |
-| `tool-console-zenoh` | | ○ | | |
+| Service | Frames | Tool change | Grasping | Screw | Mapping | Pointer |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `zenoh-router`, `rover-clock-sync` | ● | ● | ● | ● | ● | ● |
+| `ur-zenoh`, `tool-scene-zenoh`, `arm-action-servers-zenoh` | ○ | ● | ● (+ `DETECT_6D_POSE`) | ● (arm TF) | ● | ● |
+| `jetson-*` + `camera-server-zenoh` | ● | | ● | ● | ● | |
+| `wrist-calibration-tf-zenoh` | ○ | | ○ | ● | ● | |
+| `gripper-zenoh` | | ○ | ● (RG6) | | | |
+| `vision-fp-pose` | | | ● | | | |
+| `screw-detection-action-server-zenoh`, `vision-screw-pose-zenoh` | | | | ● | | |
+| `localize-zenoh` | | | ○ (relocalize) | | ● | ○ (`robot_map` target) |
+| `navigate-zenoh` | | | | | ● | |
+| `campetella-zenoh`, `scan-generator-zenoh`, `scan-markers-zenoh` | | | | | ● (markers ○) | |
+| `bt-zenoh` | | ● `tool_exchange.xml` | ● `grasp_*.xml` | ○ `detect_screw.xml` | ● `execute_scan_trajectory.xml` | ● `approach_frame.xml` |
+| `tool-console-zenoh` | | ○ | | | | |
 
 ## 6. Dependency questions
 

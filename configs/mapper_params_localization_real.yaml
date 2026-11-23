@@ -19,10 +19,10 @@ slam_toolbox:
     # Loads the map built during the 2026-09-16 real-robot mapping session.
     # localize_real_entrypoint.sh overrides it from $REAL_MAP.
     map_file_name: /renee/src/renee_sw/maps/real_robot_environment_v4
-    # slam_toolbox starts localizing from the map's origin (wherever
-    # mapping began) — correct only if the robot happens to be
-    # there when this launches. If it's elsewhere, use RViz's "2D Pose
-    # Estimate" tool to nudge it once running
+    # Start pose [x, y, yaw] in robot_map: the docking station, which is the map origin
+    # (mapping started with the rover docked). Correct only if the rover is docked when this
+    # launches; elsewhere use /relocalize_global or RViz's "2D Pose Estimate".
+    map_start_pose: [0.0, 0.0, 0.0]
     debug_logging: false
     throttle_scans: 1
     # Must be nonzero: in slam_toolbox 2.8.3 the periodic publishTransformLoop
