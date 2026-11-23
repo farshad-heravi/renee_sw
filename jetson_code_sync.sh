@@ -46,6 +46,9 @@
 # Env: RENEE_PERCEPTION_DIR (host repo), JETSON_TARGET_DIR (default
 # renee_ws/src/renee_perception, relative to the Jetson's $HOME),
 # JETSON_CAMERA_RESTART=0, JETSON_CAMERA_AUTOSTART=0, JETSON_CAMERA_HOLDERS,
+# JETSON_CAMERA_ARGS (saved on the Jetson as ~/.camera_link/args: every start - sync, by hand,
+# boot - uses them; a running service with other arguments is restarted), JETSON_CAMERA_BOOT_START
+# (default 1: install the @reboot start, camera_link_ctl.sh autostart),
 # JETSON_POST_SYNC_CMD, JETSON_SSH_CONFIG (-F file), VOGUI_HOST (reachability
 # probe, default 192.168.0.200). JETSON_SYNC_RESTART is a deprecated alias of
 # JETSON_CAMERA_RESTART.
@@ -59,6 +62,8 @@ BOARD_HOST="${VOGUI_HOST:-192.168.0.200}"
 CAM_RESTART="${JETSON_CAMERA_RESTART:-${JETSON_SYNC_RESTART:-1}}"
 CAM_AUTOSTART="${JETSON_CAMERA_AUTOSTART:-1}"
 CAM_HOLDERS="${JETSON_CAMERA_HOLDERS:-record_data.py|zed_aruco_detect.py|zed_wrapper_node}"
+CAM_ARGS="${JETSON_CAMERA_ARGS:-}"           # saved on the Jetson as ~/.camera_link/args ("" = keep the file)
+CAM_BOOT="${JETSON_CAMERA_BOOT_START:-1}"     # 1 = install the @reboot start (camera_link_ctl.sh autostart)
 POST_CMD="${JETSON_POST_SYNC_CMD:-}"
 STRICT="${JETSON_SYNC_STRICT:-0}"
 
@@ -188,10 +193,28 @@ if [ -n "$held" ]; then
   echo "notice: the camera is held by:$held; camera service not touched (stop it, then run: bash $ctl start)"
   echo "RESULT skipped"; exit 0
 fi
+# Saved camera arguments (~/.camera_link/args, read by the ctl when CAMERA_LINK_ARGS is unset) and the
+# boot start, so the service always runs with the same settings (JETSON_CAMERA_ARGS / _BOOT_START).
+if [ "$dry" != 1 ]; then
+  if [ -n "$cargs" ]; then
+    mkdir -p "$HOME/.camera_link"
+    if [ "$(head -n 1 "$HOME/.camera_link/args" 2>/dev/null)" != "$cargs" ]; then
+      printf '%s\n' "$cargs" > "$HOME/.camera_link/args"; echo "camera args saved: $cargs"
+    fi
+  fi
+  if [ "$boot" = 1 ]; then bash "$ctl" autostart </dev/null; fi
+fi
 act="$action"
 if [ "$action" = ensure ]; then
-  if bash "$ctl" status </dev/null >/dev/null 2>&1; then echo "camera service is running"; echo "RESULT ok"; exit 0; fi
-  act=start
+  if out="$(bash "$ctl" status </dev/null 2>/dev/null)"; then
+    want="${cargs:-$(head -n 1 "$HOME/.camera_link/args" 2>/dev/null)}"
+    have="$(printf '%s' "$out" | sed -n 's/.*args=\[\(.*\)\]$/\1/p')"
+    if [ -z "$want" ] || [ "$want" = "$have" ]; then echo "camera service is running"; echo "RESULT ok"; exit 0; fi
+    echo "camera service runs with [$have], wanted [$want]: restarting"
+    act=restart
+  else
+    act=start
+  fi
 fi
 if [ "$dry" = 1 ]; then echo "dry run: would run tools/camera_link_ctl.sh $act"; echo "RESULT ok"; exit 0; fi
 if bash "$ctl" "$act" </dev/null; then echo "camera service: $act ok"; echo "RESULT ok"
@@ -199,8 +222,8 @@ else echo "camera service: $act FAILED (see ~/.camera_link/ logs on the Jetson)"
 EOF
 camera_ctl() {
     local action="$1" dry="$2" new_ctl="$3" out
-    out=$(printf 't=%q\nholders=%q\naction=%q\ndry=%q\nnew_ctl=%q\n%s\n' \
-        "$TARGET" "$CAM_HOLDERS" "$action" "$dry" "$new_ctl" "$CAMCTL" | "${SSH[@]}" 'bash -s' 2>&1)
+    out=$(printf 't=%q\nholders=%q\naction=%q\ndry=%q\nnew_ctl=%q\ncargs=%q\nboot=%q\n%s\n' \
+        "$TARGET" "$CAM_HOLDERS" "$action" "$dry" "$new_ctl" "$CAM_ARGS" "$CAM_BOOT" "$CAMCTL" | "${SSH[@]}" 'bash -s' 2>&1)
     echo "$out" | grep -v '^RESULT' | sed 's/^/[jetson-sync]   /'
     if echo "$out" | grep -q '^RESULT failed'; then warn "camera service $action failed"; return 1; fi
     return 0

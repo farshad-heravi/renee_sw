@@ -46,6 +46,14 @@ x-gazebo-simulation: &simulation
     RENEE_SRC_PATH: /renee/src/renee_sw
     # UR arm model for the sim (spawn_robot, start_moveit) and ur-real.
     UR_TYPE: ${UR_TYPE:-ur15}
+    # Sim tool changer (robotnik rbvogui_plus.urdf.xacro, Gazebo spawn and sim MoveIt): v3 = the rack
+    # mounted on the real rover (rbvogui_plus_real*.urdf.xacro). v2 only for the old detachable-tool sim.
+    TOOL_CHANGER_VERSION: ${TOOL_CHANGER_VERSION:-v3}
+    # end_effector of the Gazebo spawn and the sim MoveIt (must match): none = bare arm, the tools
+    # are handled by the tool scene (detachable scheme).
+    SIM_END_EFFECTOR: ${SIM_END_EFFECTOR:-none}
+    # RViz of spawn-robot-sim (robot_spawn_entrypoint.sh); false for headless runs.
+    SIM_RVIZ: ${SIM_RVIZ:-true}
     # Real UR addresses, read by ur_real_entrypoint.sh (set in .env). Kept here,
     # not in the ur-real service: a service-level `environment:` would replace
     # this whole block (YAML merge is shallow) and drop CYCLONEDDS_URI etc.
@@ -53,6 +61,8 @@ x-gazebo-simulation: &simulation
     UR_REVERSE_IP: ${UR_REVERSE_IP:-192.168.0.150}
     UR_HEADLESS_MODE: ${UR_HEADLESS_MODE:-true}
     UR_STATIC_MAP_TF: ${UR_STATIC_MAP_TF:-true}
+    # MoveIt RViz of ur-real / ur-zenoh (start_moveit_real use_rviz); false to save CPU and Zenoh traffic.
+    UR_USE_RVIZ: ${UR_USE_RVIZ:-true}
     # arm-action-servers: use_sim_time true/false, or auto (true if /clock is published).
     ARM_ACTION_SERVERS_SIM_TIME: ${ARM_ACTION_SERVERS_SIM_TIME:-auto}
     # This host's GPU is NVIDIA; Mesa's dri2/EGL path can't drive it through
@@ -311,6 +321,10 @@ services:
       JETSON_CAMERA_RESTART: ${JETSON_CAMERA_RESTART:-${JETSON_SYNC_RESTART:-1}}
       JETSON_CAMERA_AUTOSTART: ${JETSON_CAMERA_AUTOSTART:-1}
       JETSON_CAMERA_HOLDERS: ${JETSON_CAMERA_HOLDERS:-}
+      # camera_link_service.py arguments saved on the Jetson (~/.camera_link/args) and used by every
+      # start (sync, by hand, boot); a service running with other arguments is restarted. "" = keep.
+      JETSON_CAMERA_ARGS: ${JETSON_CAMERA_ARGS:-}
+      JETSON_CAMERA_BOOT_START: ${JETSON_CAMERA_BOOT_START:-1}
       JETSON_TARGET_DIR: ${JETSON_TARGET_DIR:-renee_ws/src/renee_perception}
       JETSON_POST_SYNC_CMD: ${JETSON_POST_SYNC_CMD:-}
     volumes:
@@ -356,6 +370,9 @@ services:
       VOGUI_HOST: ${VOGUI_HOST:-192.168.0.200}
       JETSON_LINK_PORT: ${JETSON_LINK_PORT:-7788}
       JETSON_LINK_REMOTE_PORT: ${JETSON_LINK_REMOTE_PORT:-${JETSON_LINK_PORT:-7788}}
+      # camera stream (visual servo, servo_console.py); 0 = not forwarded
+      JETSON_STREAM_PORT: ${JETSON_STREAM_PORT:-7790}
+      JETSON_STREAM_REMOTE_PORT: ${JETSON_STREAM_REMOTE_PORT:-${JETSON_STREAM_PORT:-7790}}
     volumes:
       - jetson_ssh:/home/robot/.ssh:ro
       - ./jetson_camera_tunnel.sh:/jetson_camera_tunnel.sh:ro
@@ -635,6 +652,22 @@ services:
     # static robot_map (identity) + the rover's fixed footprint->chassis chain
     # for MoveIt (UR_STATIC_MAP_TF=false if the rover stack runs alongside).
     command: /ur_real_entrypoint.sh
+    # Real-time scheduling for ros2_control_node (SCHED_FIFO): without it a CPU spike on the host
+    # (console, FoundationPose, RViz) delays the 500 Hz loop past robot_receive_timeout (40 ms) and the
+    # pendant program exits ("Socket timed out waiting for command on reverse_socket", 2026-11-20).
+    # rtprio lets the non-root container user use SCHED_FIFO; memlock allows locking its memory.
+    cap_add:
+      - SYS_NICE
+    ulimits:
+      rtprio: 99
+      memlock:
+        soft: -1
+        hard: -1
+    environment:
+      <<: *zenoh_real_env
+      # Wrist camera in the arm model: stereolabs_zed2i (default) | realsense_d435i | none.
+      # realsense_d435i = PickNik bracket, optical frame robot_arm_rgbd_camera_color_optical_frame.
+      UR_WRIST_CAMERA: ${UR_WRIST_CAMERA:-stereolabs_zed2i}
     depends_on:
       # Zenoh client of the local router (see x-zenoh-real).
       zenoh-router:
@@ -695,6 +728,9 @@ services:
       # /detect_6d_pose on this (CycloneDDS) side: the detect-6d-pose-action-server service, not this one.
       ARM_START_DETECT_6D_POSE: "false"
       ARM_START_RECORD_ROBOT_STATE: ${ARM_START_RECORD_ROBOT_STATE:-true}
+      # /visual_servo in sim: TF targets (e.g. transversal9_link), loads forward_velocity_controller inactive.
+      ARM_START_VISUAL_SERVO: ${ARM_START_VISUAL_SERVO:-false}
+      ARM_START_BOX_SERVO_PREP: ${ARM_START_BOX_SERVO_PREP:-false}
     healthcheck:
       <<: *healthcheck_defaults
       # /camera_placement and /tool_placement: drop them from the test if ARM_START_CAMERA_PLACEMENT=false.
@@ -731,6 +767,13 @@ services:
       DETECT_DEBUG_DIR: ${DETECT_DEBUG_DIR-/renee/src/renee_sw/data/detections}
       DETECT_DEBUG_BOXES: ${DETECT_DEBUG_BOXES-vertical3:-0.1382,-0.0902,0.0,0.0308,0.1528,0.066;transversal9:-0.1,-0.01,-0.004,0.1,0.01,0.004}
       ARM_START_RECORD_ROBOT_STATE: ${ARM_START_RECORD_ROBOT_STATE:-true}
+      # /visual_servo (PBVS on an ArUco marker, camera stream :7790 via ssh -L 7790:127.0.0.1:7790 jetson).
+      ARM_START_VISUAL_SERVO: ${ARM_START_VISUAL_SERVO:-false}
+      ARM_START_BOX_SERVO_PREP: ${ARM_START_BOX_SERVO_PREP:-false}
+      VISUAL_SERVO_STREAM_HOST: ${VISUAL_SERVO_STREAM_HOST:-127.0.0.1}
+      VISUAL_SERVO_STREAM_PORT: ${VISUAL_SERVO_STREAM_PORT:-7790}
+      # "" = camera_frame of visual_servo_real.yaml (ZED wrist camera).
+      VISUAL_SERVO_CAMERA_FRAME: ${VISUAL_SERVO_CAMERA_FRAME:-}
       # ur-zenoh publishes base+arm on /robot_description and the UR driver joint states on /joint_states.
       CAMERA_PLACEMENT_DESCRIPTION_TOPIC: /robot_description
       CAMERA_PLACEMENT_JOINT_STATES_TOPIC: /joint_states
@@ -753,7 +796,7 @@ services:
     environment:
       <<: *zenoh_real_env
       # Tools whose RViz model is published (/robot/<tool>/robot_description); empty = none.
-      TOOL_SCENE_MODELS: ${TOOL_SCENE_MODELS-rg6_tool suction_cup pointer_tester}
+      TOOL_SCENE_MODELS: ${TOOL_SCENE_MODELS-rg6_tool suction_cup pointer_tester hoto_screwdriver}
     # Started by ur-zenoh (it depends on this service); the entrypoint waits for move_group.
     restart: on-failure
     depends_on:
@@ -939,7 +982,7 @@ services:
     command: /bt_zenoh_entrypoint.sh
     environment:
       <<: *zenoh_real_env
-      BT_FILE: ${BT_FILE:-tool_changeing_v2.xml}
+      BT_FILE: ${BT_FILE:-}            # required: tree to run (no default, nothing moves by accident)
       BT_SCAN_TRAJECTORY_FILE: ${BT_SCAN_TRAJECTORY_FILE:-}
       BT_CAPTURE_SESSION_DIR: ${BT_CAPTURE_SESSION_DIR:-}
       BT_CAPTURE_SOURCE: ${BT_CAPTURE_SOURCE:-action}

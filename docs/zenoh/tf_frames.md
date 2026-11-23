@@ -89,13 +89,6 @@ check:    VerifyCameraPose, actual camera TF vs planned pose (2 cm, 2°)
 ```
 Uses the whole chain: localization error shows up directly as camera position error.
 
-**Pointer to target**
-```
-pointer_target (parent robot_base_link or robot_map)
-pointer_tester_tcp → tc_robot_side → bracket → flange → … → robot_base_link
-```
-See [workflows.md, section 5](workflows.md#5-approach-a-frame-with-any-tool-approach_framexml).
-
 ## 5. Rule of thumb
 
 - **Target in `robot_base_link`**: robot chain only. No localization needed; the base must stay still.

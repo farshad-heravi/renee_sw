@@ -4,6 +4,10 @@
 # the Jetson (not reachable from the network), so the PC action server
 # (capture_camera_frames_action_server, link_host 127.0.0.1) reaches it through
 #     127.0.0.1:$JETSON_LINK_PORT  ->  jetson:127.0.0.1:$JETSON_LINK_REMOTE_PORT
+# and the camera stream of the visual servo / consoles (camera_link_service.py --stream-port):
+#     127.0.0.1:$JETSON_STREAM_PORT  ->  jetson:127.0.0.1:$JETSON_STREAM_REMOTE_PORT  (7790; 0 = off)
+# The stream forward is skipped (warning) if its local port is already taken, e.g. by a manual
+# `ssh -L 7790...`, so the capture link (7788) still comes up.
 # using the `jetson` alias set up by jetson_ssh_setup.sh (key in the jetson_ssh
 # volume). The Jetson-side code and camera service are brought up by
 # jetson_code_sync.sh, which this service starts after.
@@ -20,6 +24,8 @@ set -u
 
 PORT="${JETSON_LINK_PORT:-7788}"
 REMOTE_PORT="${JETSON_LINK_REMOTE_PORT:-$PORT}"
+STREAM_PORT="${JETSON_STREAM_PORT:-7790}"
+STREAM_REMOTE_PORT="${JETSON_STREAM_REMOTE_PORT:-$STREAM_PORT}"
 BOARD_HOST="${VOGUI_HOST:-192.168.0.200}"
 SSH_DIR=/home/robot/.ssh
 
@@ -40,8 +46,18 @@ if awk -v a="0100007F:$HEXPORT" '$4=="0A" && $2==a {f=1} END{exit !f}' /proc/net
     exit 1
 fi
 
+FORWARDS=(-L "127.0.0.1:$PORT:127.0.0.1:$REMOTE_PORT")
 log "tunnel 127.0.0.1:$PORT -> jetson:127.0.0.1:$REMOTE_PORT"
+if [ "$STREAM_PORT" != 0 ]; then
+    HEXS=$(printf '%04X' "$STREAM_PORT")
+    if awk -v a="0100007F:$HEXS" '$4=="0A" && $2==a {f=1} END{exit !f}' /proc/net/tcp; then
+        log "WARNING: 127.0.0.1:$STREAM_PORT already in use (a manual stream tunnel?): stream not forwarded" >&2
+    else
+        FORWARDS+=(-L "127.0.0.1:$STREAM_PORT:127.0.0.1:$STREAM_REMOTE_PORT")
+        log "tunnel 127.0.0.1:$STREAM_PORT -> jetson:127.0.0.1:$STREAM_REMOTE_PORT (camera stream)"
+    fi
+fi
 exec ssh -F "$SSH_DIR/config" -N \
     -o ExitOnForwardFailure=yes -o BatchMode=yes -o ConnectTimeout=8 \
     -o ServerAliveInterval=10 -o ServerAliveCountMax=3 \
-    -L "127.0.0.1:$PORT:127.0.0.1:$REMOTE_PORT" jetson
+    "${FORWARDS[@]}" jetson

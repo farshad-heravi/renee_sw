@@ -21,7 +21,7 @@ source install/setup.bash
 # bt_navigator_zenoh.yaml / bond_timeout: longer action-ack (500 ms) and bond (10 s)
 # timeouts, since every message goes through the Zenoh router (see that file).
 # Plus a collision_monitor between Nav2 and move_base/cmd_vel (the rover's own
-# safety lasers/PLC are not active — see collision_monitor_real.yaml).
+# safety lasers/PLC are not active — see collision_monitor_zenoh.yaml).
 # NAV_MOTION_MODEL: omni (default; MPPI Omni + SmacPlanner2D, turns in place) or ackermann
 # (MPPI Ackermann + Hybrid-A* Reeds-Shepp, car-like, *_ackermann.yaml configs).
 # COLLISION_MODE picks the lasers it uses: both (default) | front | rear | none;
@@ -61,5 +61,5 @@ ros2 launch renee_rbvogui_navigation navigation.launch.py use_sim:=false robot_i
     behavior_config:=$RENEE_SRC_PATH/renee_rbvogui_navigation/config/behavior_server_real.yaml \
     cmd_vel_topic:=move_base/cmd_vel \
     use_collision_monitor:=true \
-    collision_monitor_config:=$RENEE_SRC_PATH/renee_rbvogui_navigation/config/collision_monitor_real.yaml \
+    collision_monitor_config:=$RENEE_SRC_PATH/renee_rbvogui_navigation/config/collision_monitor_zenoh.yaml \
     collision_mode:=${COLLISION_MODE:-both}

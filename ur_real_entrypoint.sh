@@ -43,6 +43,7 @@ ros2 launch renee_rbvogui_plus_moveit_config start_moveit_real.launch.py \
     kinematics_params_file:=${UR_KINEMATICS_FILE} \
     headless_mode:=${UR_HEADLESS_MODE:-true} \
     end_effector:=${UR_END_EFFECTOR:-none} \
+    wrist_camera:=${UR_WRIST_CAMERA:-stereolabs_zed2i} \
     use_rviz:=${UR_USE_RVIZ:-true} \
     rover_frame_aliases:=${ROVER_FRAME_ALIASES:-true} \
     ros2_rover:=${UR_ROS2_ROVER:-false} \

@@ -82,7 +82,7 @@ arm-action-servers ─► move_group ─► ur_robot_driver ─► UR
 | `tool-console-zenoh` (optional) | Web clicks | BT with approve/reject/STOP, clamp state |
 | `./tool_exchange.sh set <tool>` / `state` | — | Correct or print the state, no motion |
 
-Clamps: 1 `pointer_tester` (FRONT), 2 `disc_2` (FRONT), 3 `rg6_tool` (REAR), 4 `suction_cup` (REAR).
+Clamps: 1 `pointer_tester` (FRONT), 2 `hoto_screwdriver` (FRONT, place pre-pose pending), 3 `rg6_tool` (REAR), 4 `suction_cup` (REAR).
 Requires `UR_END_EFFECTOR=none` and the initial state in `tool_scene_real.yaml` matching reality.
 
 ## 3. Grasping with detection (RG6 or suction cup)
@@ -96,6 +96,22 @@ docker compose up camera-server-zenoh gripper-zenoh localize-zenoh
 BT_FILE=grasp_detected_object.xml \
 BT_BLACKBOARD="object_name=transversal9;grasp_offset=0,0,-0.045;open_width=30;relocalize=true;use_ready_pose=false;return_to_safe=false" \
 docker compose run --rm --no-deps bt-zenoh
+```
+
+Servo grasp and place (RG6, transversal9): needs `ARM_START_DETECT_6D_POSE=true`,
+`ARM_START_VISUAL_SERVO=true` and `ARM_START_BOX_SERVO_PREP=true` on `arm-action-servers-zenoh`.
+Every key is required; the full list is in the header of the tree. `tool_side_joints` may be empty to
+test the steps up to the rest pose. The tree does not move the base: the place pose and
+`tool_side_joints` were taught with the rover 1 m back, so drive it there between `stop_after=7` and
+`start_from=8`, or re-teach them. The box place pose is fixed in the XML (taught 2026-11-20 for `robot_arm_tool0`).
+The keys, their meaning and a complete `BT_BLACKBOARD` line live only in the header of
+`renee_behavior_tree/behavior_tree/servo_grasp_place.xml` (single source; `servo_console.py` key `B`
+keeps its own default in `BT_BLACKBOARD_DEFAULT`).
+
+```bash
+BT_FILE=servo_grasp_place.xml \
+BT_BLACKBOARD="<the BT_BLACKBOARD line of the servo_grasp_place.xml header>" \
+docker compose up bt-zenoh
 ```
 
 Suction cup: `BT_FILE=grasp_suction_detected.xml BT_IO_CONFIG=io_real.yaml` (no `gripper-zenoh`).
@@ -179,68 +195,25 @@ data/scan_sessions/<run>/  ─► (offline) renee_perception: point cloud / TSDF
 
 A failing pose is skipped; the run ends when the queue is empty.
 
-## 5. Approach a frame with any tool (`approach_frame.xml`)
-
-Bring up the base (+ `localize-zenoh` for a `robot_map` target). TF chain: [tf_frames.md](tf_frames.md).
-
-Given a TF frame, it puts the TCP of the tool on the arm in front of it:
-
-1. Validates the pre-approach pose and the final pose with `/tool_placement` (IK, collisions,
-   joint limits) before any motion.
-2. **Align:** PTP to the pre-approach pose, TCP orientation = target frame orientation, at
-   `standoff + approach` m back along the target's -z.
-3. **Approach:** straight line (Pilz LIN) to the final pose, `standoff` m before the target.
-4. Optional: straight line back to the pre-approach pose (`--retreat`).
-
-The target frame's +z must point in the direction the TCP moves. The frame must exist in TF:
-already published, or a static frame through `BT_STATIC_FRAMES_CONFIG`.
-
-Run it with the script in the repository root. It checks on `/robot/tools/state` that the tool is
-on the arm, picks the tool's TCP frames and launches `bt-zenoh` with `run --no-deps`:
-
-```bash
-./approach_frame.sh <tool> <target_frame> [standoff_m=0.02] [approach_m=0.10] [speed=0.05] [options]
-
-./approach_frame.sh rg6_tool grasp_target                     # 2 cm before the frame, approach 10 cm
-./approach_frame.sh suction_cup grasp_target 0.0 0.08 0.03 --retreat
-./approach_frame.sh pointer_tester my_frame 0.01 --roll 180   # tool rolled 180 deg (wrist 3 limits)
-BT_STATIC_FRAMES_CONFIG=grasp_target_air.yaml ./approach_frame.sh rg6_tool grasp_target
-./approach_frame.sh --help
-```
-
-| Tool | TCP TF (IK) | MoveIt TCP (LIN) |
-|---|---|---|
-| `rg6_tool` | `rg6_tcp` | `rg6_tool/tcp` |
-| `suction_cup` | `suction_cup_tcp` | `suction_cup/tcp` |
-| `pointer_tester` | `pointer_tester_tcp` | `pointer_tester/tcp` |
-| `disc_2` | `disc_2_tcp` | `disc_2/tcp` |
-| `none` | `robot_arm_tool0` | default link |
-
-Options: `--retreat`, `--elbow-down` (allow elbow-down IK families, e.g. on the robot's left),
-`--roll <deg>` (extra TCP rotation about the target z), `--no-tool-check`. Exit code 0 SUCCESS,
-1 FAILURE, 2 bad arguments.
-
-A standoff of 0 into an object that is in the planning scene fails the LIN planning (collision).
-
-## 6. Service matrix
+## 5. Service matrix
 
 ● = required, ○ = optional
 
-| Service | Frames | Tool change | Grasping | Mapping | Pointer |
-|---|:-:|:-:|:-:|:-:|:-:|
-| `zenoh-router`, `rover-clock-sync` | ● | ● | ● | ● | ● |
-| `ur-zenoh`, `tool-scene-zenoh`, `arm-action-servers-zenoh` | ○ | ● | ● (+ `DETECT_6D_POSE`) | ● | ● |
-| `jetson-*` + `camera-server-zenoh` | ● | | ● | ● | |
-| `wrist-calibration-tf-zenoh` | ○ | | ○ | ● | |
-| `gripper-zenoh` | | ○ | ● (RG6) | | |
-| `vision-fp-pose` | | | ● | | |
-| `localize-zenoh` | | | ○ (relocalize) | ● | ○ (`robot_map` target) |
-| `navigate-zenoh` | | | | ● | |
-| `campetella-zenoh`, `scan-generator-zenoh`, `scan-markers-zenoh` | | | | ● (markers ○) | |
-| `bt-zenoh` | | ● `tool_exchange.xml` | ● `grasp_*.xml` | ● `execute_scan_trajectory.xml` | ● `approach_frame.xml` |
-| `tool-console-zenoh` | | ○ | | | |
+| Service | Frames | Tool change | Grasping | Mapping |
+|---|:-:|:-:|:-:|:-:|
+| `zenoh-router`, `rover-clock-sync` | ● | ● | ● | ● |
+| `ur-zenoh`, `tool-scene-zenoh`, `arm-action-servers-zenoh` | ○ | ● | ● (+ `DETECT_6D_POSE`) | ● |
+| `jetson-*` + `camera-server-zenoh` | ● | | ● | ● |
+| `wrist-calibration-tf-zenoh` | ○ | | ○ | ● |
+| `gripper-zenoh` | | ○ | ● (RG6) | |
+| `vision-fp-pose` | | | ● | |
+| `localize-zenoh` | | | ○ (relocalize) | ● |
+| `navigate-zenoh` | | | | ● |
+| `campetella-zenoh`, `scan-generator-zenoh`, `scan-markers-zenoh` | | | | ● (markers ○) |
+| `bt-zenoh` | | ● `tool_exchange.xml` | ● `grasp_*.xml` | ● `execute_scan_trajectory.xml` |
+| `tool-console-zenoh` | | ○ | | |
 
-## 7. Dependency questions
+## 6. Dependency questions
 
 **What does `bt-zenoh` depend on?**
 
@@ -254,7 +227,7 @@ A standoff of 0 into an object that is in the planning scene fails the LIN plann
 Transitively, `docker compose up bt-zenoh` starts 8 services (router, clock sync, localize, Nav2,
 UR, tool scene, arm action servers, BT). It does not start the camera, Campetella, generator,
 gripper, FoundationPose or wrist calibration TF. `docker compose run --rm --no-deps bt-zenoh`
-starts nothing else (used by `tool_exchange.sh` and `approach_frame.sh`).
+starts nothing else (used by `tool_exchange.sh`).
 
 **Does starting `tool-scene-zenoh` start `bt-zenoh`?** No. `depends_on` is one-way: starting a
 service starts its dependencies, never its dependents. `docker compose up ur-zenoh` starts

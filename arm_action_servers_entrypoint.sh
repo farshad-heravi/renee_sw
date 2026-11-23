@@ -20,6 +20,17 @@
 #   overlay per sample); DETECT_DEBUG_BOXES: object boxes drawn on them ("name:minx,..,maxz;...", m).
 #   (fp_pose_service.py in renee_vision_modules, e.g. the GPU workstation 192.168.10.103).
 # ARM_START_RECORD_ROBOT_STATE (default true): also run record_robot_state_server.py (/record_robot_state).
+# ARM_START_VISUAL_SERVO (default false): also run visual_servo_action_server.py (/visual_servo, node
+#   visual_servo_server: screw / box face of the Jetson camera stream, or a TF frame). Params config/visual_servo_real.yaml, or
+#   config/visual_servo_sim.yaml with sim time; in sim it first loads forward_velocity_controller
+#   (inactive) into /robot/controller_manager (config/visual_servo_sim_controllers.yaml).
+# ARM_START_BOX_SERVO_PREP (default false): also run box_servo_prep_server.py (/prepare_box_servo, node
+#   box_servo_prep_server): FoundationPose + box reference + servo params for a box_stream goal (servo_console
+#   keys f + b + goalparams as one action). Needs /detect_6d_pose, the camera stream (VISUAL_SERVO_STREAM_*)
+#   and /robot/tools/state; the servo parameters are set on /visual_servo_server.
+# VISUAL_SERVO_STREAM_HOST (default 127.0.0.1), VISUAL_SERVO_STREAM_PORT (default 7790): camera stream it reads.
+# VISUAL_SERVO_CAMERA_FRAME (default "" = camera_frame of the params file): optical frame of the camera that
+#   streams (needs a TF from robot_arm_tool0).
 set -e
 cd /renee
 source install/setup.bash
@@ -56,5 +67,27 @@ fi
 if [ "${ARM_START_RECORD_ROBOT_STATE:-true}" = "true" ]; then
   ros2 run renee_action_servers record_robot_state_server.py --ros-args \
     -r __node:=record_robot_state_server -p use_sim_time:="$sim_time" &
+fi
+if [ "${ARM_START_VISUAL_SERVO:-false}" = "true" ]; then
+  servo_config="$(ros2 pkg prefix renee_action_servers)/share/renee_action_servers/config"
+  servo_params="$servo_config/visual_servo_real.yaml"
+  if [ "$sim_time" = "true" ]; then
+    servo_params="$servo_config/visual_servo_sim.yaml"
+    ros2 run controller_manager spawner forward_velocity_controller --inactive \
+      -c /robot/controller_manager -p "$servo_config/visual_servo_sim_controllers.yaml" \
+      || { echo "[arm-action-servers] could not load forward_velocity_controller" >&2; exit 1; }
+  fi
+  ros2 run renee_action_servers visual_servo_action_server.py --ros-args \
+    -r __node:=visual_servo_server -p use_sim_time:="$sim_time" \
+    --params-file "$servo_params" \
+    -p stream_host:="${VISUAL_SERVO_STREAM_HOST:-127.0.0.1}" \
+    -p stream_port:="${VISUAL_SERVO_STREAM_PORT:-7790}" \
+    ${VISUAL_SERVO_CAMERA_FRAME:+-p camera_frame:="$VISUAL_SERVO_CAMERA_FRAME"} &
+fi
+if [ "${ARM_START_BOX_SERVO_PREP:-false}" = "true" ]; then
+  ros2 run renee_action_servers box_servo_prep_server.py --ros-args \
+    -r __node:=box_servo_prep_server -p use_sim_time:="$sim_time" \
+    -p stream_host:="${VISUAL_SERVO_STREAM_HOST:-127.0.0.1}" \
+    -p stream_port:="${VISUAL_SERVO_STREAM_PORT:-7790}" &
 fi
 wait -n; echo "[arm-action-servers] an action server exited, stopping" >&2; kill $(jobs -p) 2>/dev/null; exit 1
