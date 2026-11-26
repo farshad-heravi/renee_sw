@@ -33,7 +33,8 @@ if [ ! -f "$UR_KINEMATICS_FILE" ]; then
 fi
 # Headless: switching the pendant Local -> Remote kills the driver's program; this
 # resends it once the arm is back in Remote, powered and safety NORMAL.
-if [ "${UR_HEADLESS_MODE:-true}" = "true" ]; then
+# UR_PROGRAM_KEEPER=false disables this auto-recovery.
+if [ "${UR_HEADLESS_MODE:-true}" = "true" ] && [ "${UR_PROGRAM_KEEPER:-true}" = "true" ]; then
     ur_program_keeper &
 fi
 # rover_frame_aliases: legacy ROS1 rover frame aliases (launch default, kept for

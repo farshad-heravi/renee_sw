@@ -156,7 +156,8 @@ is physically on the arm and in the clamps (`tool_scene_real.yaml` initial state
 pauses the control program. Switch back to Remote and wait ~5 s; nothing else to do: `ur_program_keeper`
 (started by `ur_real_entrypoint.sh` inside `ur-zenoh`) resends the program and the trajectory controller
 comes back. It only acts in Remote with the arm powered and safety NORMAL: clear an E-stop / protective
-stop on the pendant first, then it recovers on its own. Check:
+stop on the pendant first, then it recovers on its own. Disable it with `UR_PROGRAM_KEEPER=false` in `.env`
+(then press Play / restart `ur-zenoh` yourself). Check:
 
 ```bash
 docker compose logs ur-zenoh | grep ur_program_keeper   # "... -> resending it", "robot program resent"
