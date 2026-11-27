@@ -123,14 +123,15 @@ Servo grasp and place (RG6, transversal9): needs `ARM_START_DETECT_6D_POSE=true`
 Every key is required; the full list is in the header of the tree. `tool_side_joints` may be empty to
 test the steps up to the rest pose. The tree does not move the base: the place pose and
 `tool_side_joints` were taught with the rover 1 m back, so drive it there between `stop_after=14` and
-`start_from=15`, or re-teach them. The box place pose is fixed in the XML (taught 2026-11-20 for `robot_arm_tool0`).
-The keys, their meaning and a complete `BT_BLACKBOARD` line live only in the header of
-`renee_behavior_tree/behavior_tree/servo_grasp_place.xml` (single source; `servo_console.py` key `B`
-keeps its own default in `BT_BLACKBOARD_DEFAULT`).
+`start_from=15`, or re-teach them. The box place pose is the `place_pose` key (taught 2026-11-20 for `robot_arm_tool0`).
+Every parameter (screw servo, force engage, unscrew, grasp, place, taught poses) is a key of
+`renee_behavior_tree/config/servo_grasp_place.yaml`, loaded by the runner (`BT_BLACKBOARD_FILE`); the meaning of
+each key is in the header of `renee_behavior_tree/behavior_tree/servo_grasp_place.xml`. `servo_console.py` key `B`
+sets `BT_BLACKBOARD_FILE` itself.
 
 ```bash
 BT_FILE=servo_grasp_place.xml \
-BT_BLACKBOARD="<the BT_BLACKBOARD line of the servo_grasp_place.xml header>" \
+BT_BLACKBOARD_FILE=servo_grasp_place.yaml \
 docker compose up bt-zenoh
 ```
 

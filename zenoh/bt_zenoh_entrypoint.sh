@@ -61,6 +61,8 @@ param_args=()
 param_args+=(-p "capture_session_dir:=${session_dir}")
 [ -n "${BT_CAPTURE_SOURCE:-}" ] && param_args+=(-p "capture_source:=${BT_CAPTURE_SOURCE}")
 [ -n "${BT_BLACKBOARD:-}" ] && param_args+=(-p "bt_blackboard:=${BT_BLACKBOARD}")
+# YAML file(s) of blackboard entries, comma-separated, name in renee_behavior_tree/config or absolute path.
+[ -n "${BT_BLACKBOARD_FILE:-}" ] && param_args+=(-p "bt_blackboard_file:=${BT_BLACKBOARD_FILE}")
 [ -n "${BT_MANAGED:-}" ] && param_args+=(-p "managed:=${BT_MANAGED}")
 
 config_dir="$(ros2 pkg prefix renee_behavior_tree)/share/renee_behavior_tree/config"

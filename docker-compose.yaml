@@ -1042,6 +1042,7 @@ services:
       BT_CAPTURE_SESSION_DIR: ${BT_CAPTURE_SESSION_DIR:-}
       BT_CAPTURE_SOURCE: ${BT_CAPTURE_SOURCE:-action}
       BT_BLACKBOARD: ${BT_BLACKBOARD:-}
+      BT_BLACKBOARD_FILE: ${BT_BLACKBOARD_FILE:-}   # YAML blackboard file(s), e.g. servo_grasp_place.yaml
       BT_GRIPPER_CONFIG: ${BT_GRIPPER_CONFIG:-grippers_real.yaml}
       BT_IO_CONFIG: ${BT_IO_CONFIG:-io_real.yaml}
       BT_TOOL_OBJECTS_CONFIG: ${BT_TOOL_OBJECTS_CONFIG:-}

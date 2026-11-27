@@ -14,6 +14,9 @@ extra_args=()
 if [ -n "${BT_BLACKBOARD:-}" ]; then
   extra_args+=("bt_blackboard:=${BT_BLACKBOARD}")
 fi
+if [ -n "${BT_BLACKBOARD_FILE:-}" ]; then
+  extra_args+=("bt_blackboard_file:=${BT_BLACKBOARD_FILE}")
+fi
 ros2 launch renee_behavior_tree renee_bt.launch.py \
   use_sim_time:=${BT_USE_SIM_TIME:-true} behavior_tree_file:=${BT_FILE} \
   "${extra_args[@]}"
