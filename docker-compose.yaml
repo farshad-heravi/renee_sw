@@ -63,6 +63,7 @@ x-gazebo-simulation: &simulation
     UR_ROBOT_IP: ${UR_ROBOT_IP:-192.168.0.101}
     UR_REVERSE_IP: ${UR_REVERSE_IP:-192.168.0.150}
     UR_HEADLESS_MODE: ${UR_HEADLESS_MODE:-true}
+    UR_PROGRAM_KEEPER: ${UR_PROGRAM_KEEPER:-true}
     UR_STATIC_MAP_TF: ${UR_STATIC_MAP_TF:-true}
     # MoveIt RViz of ur-real / ur-zenoh (start_moveit_real use_rviz); false to save CPU and Zenoh traffic.
     UR_USE_RVIZ: ${UR_USE_RVIZ:-true}
