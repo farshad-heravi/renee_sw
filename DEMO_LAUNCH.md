@@ -29,6 +29,16 @@ Internet ── TP-Link 192.168.10.1 ─┬─ demo PC        192.168.10.x   (ca
 | Rover PC | its own ROS 2 (Zenoh, domain 38): drivers, lasers, odometry, its router |
 | Jetson | `camera_link_service` (ZED → TCP), started by `jetson-code-sync` |
 
+**Alternative: rover over direct Wi-Fi** (no Teltonika in the path). The demo PC's Wi-Fi joins the rover PC
+hotspot (`SHRP0-250211AB_5G`, DHCP in `192.168.0.0/24`, rover PC still `.200`); the ethernet stays on the
+TP-Link for the UR and the internet. The Jetson/ZED stream goes over that Wi-Fi through the rover (ssh jump).
+Use `setup_rover_wifi_network.sh` in Phase 1 instead of `setup_router_network.sh`.
+
+```
+Internet ── TP-Link 192.168.10.1 ── demo PC (cable: default route) ── UR15 192.168.10.10
+demo PC Wi-Fi ── rover PC hotspot ── rover PC 192.168.0.200 (Zenoh :7447) ── Jetson 192.168.1.60
+```
+
 The demo PC must **not** be on another network in `192.168.1.0/24` (e.g. a home Wi-Fi): it overlaps the
 Jetson / gripper subnet behind the rover.
 
@@ -101,6 +111,15 @@ Plus `renee_vision_modules/local/models/fp_objects.yaml` listing the demo object
 ```
 
 **Check:** it ends with `All good.` (TP-Link, Teltonika, rover, UR, internet).
+
+Rover over direct Wi-Fi (join the hotspot first, cable on the TP-Link):
+
+```bash
+./cell_bringups/setup_rover_wifi_network.sh # Wi-Fi never default, no Teltonika route, .env IPs/iface, checks
+```
+
+**Check:** it ends with `All good.` (TP-Link, rover + Zenoh 7447, UR, internet, Jetson ssh via the rover).
+`VOGUI_UPLINK_IFACE` is set to the Wi-Fi interface so the `/tf` egress cap applies to the rover link.
 
 ## Phase 2: FoundationPose (GPU workstation)
 

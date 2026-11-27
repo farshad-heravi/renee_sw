@@ -1,0 +1,10 @@
+screwdriver:
+  ros__parameters:
+    host: "192.168.0.150"     # fixed IP set in the firmware
+    port: 4210
+    heartbeat_period: 0.25    # s; the board stops a run after 1 s without messages
+    ack_timeout: 0.3          # s per attempt
+    retries: 5
+    link_timeout: 1.5         # s without board messages -> Status.link_ok = false
+    completion_margin: 2.0    # s of extra wait for the end-of-run message
+    status_rate_hz: 2.0

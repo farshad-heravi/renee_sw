@@ -33,8 +33,12 @@ if [ ! -f "$UR_KINEMATICS_FILE" ]; then
 fi
 # Headless: switching the pendant Local -> Remote kills the driver's program; this
 # resends it once the arm is back in Remote, powered and safety NORMAL.
-if [ "${UR_HEADLESS_MODE:-true}" = "true" ]; then
+# UR_PROGRAM_KEEPER=false (.env) turns it off (default true; 2026-11-27: the variable was set in .env
+# but never read, so the keeper kept running and its "paused" resend broke a running program).
+if [ "${UR_HEADLESS_MODE:-true}" = "true" ] && [ "${UR_PROGRAM_KEEPER:-true}" = "true" ]; then
     ur_program_keeper &
+else
+    echo "[ur-real] ur_program_keeper NOT started (UR_HEADLESS_MODE=${UR_HEADLESS_MODE:-true}, UR_PROGRAM_KEEPER=${UR_PROGRAM_KEEPER:-true})"
 fi
 # rover_frame_aliases: legacy ROS1 rover frame aliases (launch default, kept for
 # ur-real); ur-zenoh sets ROVER_FRAME_ALIASES=false since the ROS 2 rover publishes

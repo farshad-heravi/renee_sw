@@ -122,8 +122,8 @@ Servo grasp and place (RG6, transversal9): needs `ARM_START_DETECT_6D_POSE=true`
 `ARM_START_VISUAL_SERVO=true` and `ARM_START_BOX_SERVO_PREP=true` on `arm-action-servers-zenoh`.
 Every key is required; the full list is in the header of the tree. `tool_side_joints` may be empty to
 test the steps up to the rest pose. The tree does not move the base: the place pose and
-`tool_side_joints` were taught with the rover 1 m back, so drive it there between `stop_after=7` and
-`start_from=8`, or re-teach them. The box place pose is fixed in the XML (taught 2026-11-20 for `robot_arm_tool0`).
+`tool_side_joints` were taught with the rover 1 m back, so drive it there between `stop_after=14` and
+`start_from=15`, or re-teach them. The box place pose is fixed in the XML (taught 2026-11-20 for `robot_arm_tool0`).
 The keys, their meaning and a complete `BT_BLACKBOARD` line live only in the header of
 `renee_behavior_tree/behavior_tree/servo_grasp_place.xml` (single source; `servo_console.py` key `B`
 keeps its own default in `BT_BLACKBOARD_DEFAULT`).

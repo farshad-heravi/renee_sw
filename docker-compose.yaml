@@ -700,12 +700,10 @@ services:
       # Zenoh client of the local router (see x-zenoh-real).
       zenoh-router:
         condition: service_healthy
-      # `docker compose up ur-zenoh` also starts the tool handler and the arm action servers;
-      # they wait for this service's move_group themselves (wait_for_ros in their entrypoints).
-      tool-scene-zenoh:
-        condition: service_started
-      arm-action-servers-zenoh:
-        condition: service_started
+      # 2026-11-27 user: `docker compose up ur-zenoh` no longer starts tool-scene-zenoh and
+      # arm-action-servers-zenoh (their start-up load coincided with UR reverse_socket timeouts). Start them
+      # by hand once the UR program has held: docker compose up -d arm-action-servers-zenoh tool-scene-zenoh
+      # (their entrypoints wait for this service's move_group).
     healthcheck:
       <<: *healthcheck_real
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh",
@@ -759,6 +757,12 @@ services:
       # /visual_servo in sim: TF targets (e.g. transversal9_link), loads forward_velocity_controller inactive.
       ARM_START_VISUAL_SERVO: ${ARM_START_VISUAL_SERVO:-false}
       ARM_START_BOX_SERVO_PREP: ${ARM_START_BOX_SERVO_PREP:-false}
+      ARM_START_SCREW_SERVO_PREP: ${ARM_START_SCREW_SERVO_PREP:-false}
+      ARM_START_SCREW_ENGAGE: ${ARM_START_SCREW_ENGAGE:-false}
+      ARM_START_SCREWDRIVER_BRIDGE: ${ARM_START_SCREWDRIVER_BRIDGE:-false}
+      SCREWDRIVER_HOST: ${SCREWDRIVER_HOST:-192.168.0.150}
+      SCREW_CONTACT_METHOD: ${SCREW_CONTACT_METHOD:-force_mode}
+      SCREW_YOLO_HOST: ${SCREW_YOLO_HOST:-192.168.10.103}
     healthcheck:
       <<: *healthcheck_defaults
       # /camera_placement and /tool_placement: drop them from the test if ARM_START_CAMERA_PLACEMENT=false.
@@ -798,6 +802,12 @@ services:
       # /visual_servo (PBVS on an ArUco marker, camera stream :7790 via ssh -L 7790:127.0.0.1:7790 jetson).
       ARM_START_VISUAL_SERVO: ${ARM_START_VISUAL_SERVO:-false}
       ARM_START_BOX_SERVO_PREP: ${ARM_START_BOX_SERVO_PREP:-false}
+      ARM_START_SCREW_SERVO_PREP: ${ARM_START_SCREW_SERVO_PREP:-false}
+      ARM_START_SCREW_ENGAGE: ${ARM_START_SCREW_ENGAGE:-false}
+      ARM_START_SCREWDRIVER_BRIDGE: ${ARM_START_SCREWDRIVER_BRIDGE:-false}
+      SCREWDRIVER_HOST: ${SCREWDRIVER_HOST:-192.168.0.150}
+      SCREW_CONTACT_METHOD: ${SCREW_CONTACT_METHOD:-force_mode}
+      SCREW_YOLO_HOST: ${SCREW_YOLO_HOST:-192.168.10.103}
       VISUAL_SERVO_STREAM_HOST: ${VISUAL_SERVO_STREAM_HOST:-127.0.0.1}
       VISUAL_SERVO_STREAM_PORT: ${VISUAL_SERVO_STREAM_PORT:-7790}
       # "" = camera_frame of visual_servo_real.yaml (ZED wrist camera).
@@ -805,7 +815,7 @@ services:
       # ur-zenoh publishes base+arm on /robot_description and the UR driver joint states on /joint_states.
       CAMERA_PLACEMENT_DESCRIPTION_TOPIC: /robot_description
       CAMERA_PLACEMENT_JOINT_STATES_TOPIC: /joint_states
-    # Started by ur-zenoh (it depends on this service); the entrypoint waits for move_group.
+    # NOT started by ur-zenoh (2026-11-27): start it by hand once the UR is stable; the entrypoint waits for move_group.
     restart: on-failure
     depends_on:
       zenoh-router:
@@ -825,7 +835,7 @@ services:
       <<: *zenoh_real_env
       # Tools whose RViz model is published (/robot/<tool>/robot_description); empty = none.
       TOOL_SCENE_MODELS: ${TOOL_SCENE_MODELS-rg6_tool suction_cup pointer_tester hoto_screwdriver}
-    # Started by ur-zenoh (it depends on this service); the entrypoint waits for move_group.
+    # NOT started by ur-zenoh (2026-11-27): start it by hand once the UR is stable; the entrypoint waits for move_group.
     restart: on-failure
     depends_on:
       zenoh-router:

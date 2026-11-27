@@ -28,6 +28,18 @@
 #   box_servo_prep_server): FoundationPose + box reference + servo params for a box_stream goal (servo_console
 #   keys f + b + goalparams as one action). Needs /detect_6d_pose, the camera stream (VISUAL_SERVO_STREAM_*)
 #   and /robot/tools/state; the servo parameters are set on /visual_servo_server.
+# ARM_START_SCREW_SERVO_PREP (default false): also run screw_servo_prep_server.py (/prepare_screw_servo, node
+#   screw_servo_prep_server): YOLO (SCREW_YOLO_HOST:SCREW_YOLO_PORT, default 192.168.10.103:7792) + screw
+#   reference of the taught target for a circle_stream goal (servo_console select + p as one action).
+# ARM_START_SCREW_ENGAGE (default false): also run screw_engage_server.py (/engage_screw, node
+#   screw_engage_server): UR force mode engagement of the screwdriver bit (real UR only: force_mode_controller,
+#   /force_torque_sensor_broadcaster/wrench, /io_and_status_controller/zero_ftsensor).
+#   It also serves /unscrew_screw (HOTO screwdriver UNSCREW_SLOW + force-mode following; needs /screwdriver/set_mode).
+# SCREW_CONTACT_METHOD (default force_mode): CONTACT phase of /engage_screw. force_mode = force-controlled descent;
+#   ur_native = MoveIt Cartesian descent stopped by the UR tool contact detection (needs the tool_contact_controller
+#   loaded, trajectory_until_node and /robot/compute_cartesian_path). SEEK / LOCK always use force mode.
+# ARM_START_SCREWDRIVER_BRIDGE (default false): also run screwdriver_bridge (/screwdriver/set_mode, /screwdriver/status):
+#   UDP to the HOTO screwdriver board at SCREWDRIVER_HOST (default 192.168.0.150) port 4210. Run ONE bridge only.
 # VISUAL_SERVO_STREAM_HOST (default 127.0.0.1), VISUAL_SERVO_STREAM_PORT (default 7790): camera stream it reads.
 # VISUAL_SERVO_CAMERA_FRAME (default "" = camera_frame of the params file): optical frame of the camera that
 #   streams (needs a TF from robot_arm_tool0).
@@ -96,5 +108,22 @@ if [ "${ARM_START_BOX_SERVO_PREP:-false}" = "true" ]; then
     -r __node:=box_servo_prep_server -p use_sim_time:="$sim_time" \
     -p stream_host:="${VISUAL_SERVO_STREAM_HOST:-127.0.0.1}" \
     -p stream_port:="${VISUAL_SERVO_STREAM_PORT:-7790}" &
+fi
+if [ "${ARM_START_SCREW_SERVO_PREP:-false}" = "true" ]; then
+  ros2 run renee_action_servers screw_servo_prep_server.py --ros-args \
+    -r __node:=screw_servo_prep_server -p use_sim_time:="$sim_time" \
+    -p stream_host:="${VISUAL_SERVO_STREAM_HOST:-127.0.0.1}" \
+    -p stream_port:="${VISUAL_SERVO_STREAM_PORT:-7790}" \
+    -p yolo_host:="${SCREW_YOLO_HOST:-192.168.10.103}" \
+    -p yolo_port:="${SCREW_YOLO_PORT:-7792}" &
+fi
+if [ "${ARM_START_SCREW_ENGAGE:-false}" = "true" ]; then
+  ros2 run renee_action_servers screw_engage_server.py --ros-args \
+    -r __node:=screw_engage_server -p use_sim_time:="$sim_time" \
+    -p contact_method:="${SCREW_CONTACT_METHOD:-force_mode}" &
+fi
+if [ "${ARM_START_SCREWDRIVER_BRIDGE:-false}" = "true" ]; then
+  ros2 run screwdriver_bridge bridge --ros-args -p host:="${SCREWDRIVER_HOST:-192.168.0.150}" \
+    -p use_sim_time:=false &
 fi
 wait -n; echo "[arm-action-servers] an action server exited, stopping" >&2; kill $(jobs -p) 2>/dev/null; exit 1

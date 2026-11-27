@@ -1,0 +1,19 @@
+# Drive the HOTO screwdriver.
+uint8 IDLE=0
+uint8 SCREW_SLOW=1
+uint8 SCREW_FAST=2      # currently disabled in the firmware: refused with success = false
+uint8 UNSCREW_SLOW=3
+uint8 UNSCREW_FAST=4    # currently disabled in the firmware: refused with success = false
+
+uint8 mode
+# > 0 : run this many seconds, then go back to IDLE. The response is sent when the
+#       run has finished (success = true only if it ran for the full duration).
+# = 0 : run until the next request (send IDLE to stop). The response is sent as soon
+#       as the screwdriver has accepted the command.
+# The screwdriver stops any run by itself after its safety limit (30 s by default),
+# and within 1 s if it stops hearing from the bridge.
+float32 duration_s
+---
+bool success
+uint8 state        # screwdriver state when the response was sent (see constants above)
+string message
