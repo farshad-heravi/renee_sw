@@ -33,12 +33,8 @@ if [ ! -f "$UR_KINEMATICS_FILE" ]; then
 fi
 # Headless: switching the pendant Local -> Remote kills the driver's program; this
 # resends it once the arm is back in Remote, powered and safety NORMAL.
-<<<<<<< HEAD
 # UR_PROGRAM_KEEPER=false (.env) turns it off (default true; 2026-11-27: the variable was set in .env
 # but never read, so the keeper kept running and its "paused" resend broke a running program).
-=======
-# UR_PROGRAM_KEEPER=false disables this auto-recovery.
->>>>>>> aea8471f2421780b5798ac600656b675390c9a89
 if [ "${UR_HEADLESS_MODE:-true}" = "true" ] && [ "${UR_PROGRAM_KEEPER:-true}" = "true" ]; then
     ur_program_keeper &
 else
