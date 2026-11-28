@@ -864,6 +864,35 @@ services:
   # /rg6_controller for the BT Control2FGripper node. Box address from GRIPPER_IP/GRIPPER_PORT;
   # GRIPPER_TUNNEL=true reaches it through a temporary ssh tunnel via the rover (box on the Teltonika
   # LAN outside 192.168.0.0/24). See zenoh/gripper_zenoh_entrypoint.sh and .env.example.
+  # SSH tunnel to the RG6 Compute Box through the workstation-renee USB adapter (box 192.168.1.103 is
+  # cabled there): 127.0.0.1:GRIPPER_TUNNEL_PORT -> workstation -> GRIPPER_BOX_IP:GRIPPER_BOX_PORT.
+  # Uses a dedicated key restricted to that forward (GRIPPER_WS_KEY_FILE, default
+  # ~/.ssh/id_ed25519_gripper; authorise it on the workstation once, see .env.example).
+  # gripper-zenoh then runs with GRIPPER_IP=127.0.0.1 GRIPPER_PORT=1502. If the key, workstation or box
+  # is missing it exits cleanly and stays stopped; if the tunnel drops it restarts.
+  # See gripper_workstation_tunnel.sh.
+  gripper-tunnel:
+    image: farshadnh/fnh_robotnik_sim:latest
+    network_mode: host
+    user: "0:0"
+    restart: on-failure
+    entrypoint: ["bash", "/gripper_workstation_tunnel.sh"]
+    command: []
+    environment:
+      GRIPPER_WS_HOST: ${GRIPPER_WS_HOST_ADDR:-smb@192.168.10.103}
+      GRIPPER_WS_KEY: /gripper_ws_key
+      GRIPPER_TUNNEL_SOFT: "1"
+      GRIPPER_BOX_IP: ${GRIPPER_BOX_IP:-192.168.1.103}
+      GRIPPER_BOX_PORT: ${GRIPPER_BOX_PORT:-502}
+      GRIPPER_TUNNEL_PORT: ${GRIPPER_TUNNEL_PORT:-1502}
+    volumes:
+      - ./gripper_workstation_tunnel.sh:/gripper_workstation_tunnel.sh:ro
+      - type: bind
+        source: ${GRIPPER_WS_KEY_FILE:-${HOME}/.ssh/id_ed25519_gripper}
+        target: /gripper_ws_key
+        read_only: true
+        bind:
+          create_host_path: false
   gripper-zenoh:
     <<: *zenoh_real
     command: /gripper_zenoh_entrypoint.sh
@@ -882,6 +911,10 @@ services:
     depends_on:
       zenoh-router:
         condition: service_healthy
+      # Workstation tunnel when GRIPPER_IP=127.0.0.1 (see .env.example); optional otherwise.
+      gripper-tunnel:
+        condition: service_started
+        required: false
     healthcheck:
       <<: *healthcheck_real
       test: ["CMD", "/renee/install/renee_bringup_utils/lib/renee_bringup_utils/healthcheck.sh", "action", "/rg6_controller"]
