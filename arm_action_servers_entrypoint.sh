@@ -35,9 +35,9 @@
 #   screw_engage_server): UR force mode engagement of the screwdriver bit (real UR only: force_mode_controller,
 #   /force_torque_sensor_broadcaster/wrench, /io_and_status_controller/zero_ftsensor).
 #   It also serves /unscrew_screw (HOTO screwdriver UNSCREW_SLOW + force-mode following; needs /screwdriver/set_mode).
-# SCREW_CONTACT_METHOD (default force_mode): CONTACT phase of /engage_screw. force_mode = force-controlled descent;
-#   ur_native = MoveIt Cartesian descent stopped by the UR tool contact detection (needs the tool_contact_controller
-#   loaded, trajectory_until_node and /robot/compute_cartesian_path). SEEK / LOCK always use force mode.
+# SCREW_ENGAGE_PARAMS (default config/screw_engage_real.yaml of renee_action_servers): parameters file of
+#   screw_engage_server (contact_method, lock_*, sweep_start_sign, ...; see the comments in that file). The file is re-read at the
+#   start of every /engage_screw and /unscrew_screw goal (params_file), so a YAML edit needs no restart (it wins over ros2 param set).
 # ARM_START_SCREWDRIVER_BRIDGE (default false): also run screwdriver_bridge (/screwdriver/set_mode, /screwdriver/status):
 #   UDP to the HOTO screwdriver board at SCREWDRIVER_HOST (default 192.168.0.150) port 4210. Run ONE bridge only.
 # VISUAL_SERVO_STREAM_HOST (default 127.0.0.1), VISUAL_SERVO_STREAM_PORT (default 7790): camera stream it reads.
@@ -118,9 +118,10 @@ if [ "${ARM_START_SCREW_SERVO_PREP:-false}" = "true" ]; then
     -p yolo_port:="${SCREW_YOLO_PORT:-7792}" &
 fi
 if [ "${ARM_START_SCREW_ENGAGE:-false}" = "true" ]; then
+  screw_engage_params="${SCREW_ENGAGE_PARAMS:-$(ros2 pkg prefix renee_action_servers)/share/renee_action_servers/config/screw_engage_real.yaml}"
   ros2 run renee_action_servers screw_engage_server.py --ros-args \
     -r __node:=screw_engage_server -p use_sim_time:="$sim_time" \
-    -p contact_method:="${SCREW_CONTACT_METHOD:-force_mode}" &
+    --params-file "$screw_engage_params" -p params_file:="$screw_engage_params" &
 fi
 if [ "${ARM_START_SCREWDRIVER_BRIDGE:-false}" = "true" ]; then
   ros2 run screwdriver_bridge bridge --ros-args -p host:="${SCREWDRIVER_HOST:-192.168.0.150}" \
