@@ -6,6 +6,8 @@ the driver, but its speed scaling stays at 0. This node resends the program when
 "running" with speed scaling 0 for PAUSE_TIMEOUT, once the robot is in Remote control, powered
 (robot mode RUNNING) and safety mode NORMAL. It never acts after an E-stop / protective stop:
 those must be cleared on the pendant first, then it resends on its own.
+It does nothing while /ur_program_keeper/pause (latched Bool) is true: the RunUrProgram BT node sets it
+while a pendant .urp runs, because resending the driver program would stop that program.
 """
 import time
 
@@ -35,6 +37,7 @@ class UrProgramKeeper(Node):
         super().__init__('ur_program_keeper')
         self.program_running = self.robot_mode = self.safety_mode = None
         self.busy = False
+        self.paused = False      # a BT node runs a pendant program: do not resend the driver program
         self.last_resend = -1e9
         self.zero_since = None   # monotonic time speed scaling dropped to 0, None while > 0
         # the driver publishes these latched and only on change
@@ -47,6 +50,8 @@ class UrProgramKeeper(Node):
                                  lambda m: setattr(self, 'robot_mode', m.mode), latched)
         self.create_subscription(SafetyMode, ns + 'safety_mode',
                                  lambda m: setattr(self, 'safety_mode', m.mode), latched)
+        self.create_subscription(Bool, '/ur_program_keeper/pause',
+                                 lambda m: setattr(self, 'paused', m.data), latched)
         self.create_subscription(Float64, '/speed_scaling_state_broadcaster/speed_scaling', self.on_scaling, 1)
         self.remote = self.create_client(IsInRemoteControl, '/dashboard_client/is_in_remote_control')
         self.connect = self.create_client(Trigger, '/dashboard_client/connect')
@@ -60,6 +65,8 @@ class UrProgramKeeper(Node):
             self.zero_since = time.monotonic()
 
     def tick(self):
+        if self.paused:
+            return
         # the program needs a few seconds to report running: don't resend it again meanwhile
         if time.monotonic() - self.last_resend < RESEND_COOLDOWN:
             return

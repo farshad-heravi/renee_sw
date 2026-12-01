@@ -8,7 +8,7 @@
 #        ./tool_exchange.sh state                 print /robot/tools/state once
 # set/state run inside the running tool-scene-zenoh container (/robot/tool_scene/set_state,
 # renee_action_servers/srv/SetToolArm); they only change the planning scene, TFs and tool state.
-# Clamp -> tool: 1 pointer_tester, 2 hoto_screwdriver, 3 rg6_tool, 4 suction_cup.
+# Clamp -> tool: 1 pointer_tester, 2 suction_cup, 3 rg6_tool, 4 hoto_screwdriver (2 and 4 swapped 2026-11-28).
 # Motions still need approval on /arm_motion_confirm when ARM_REQUIRE_CONFIRMATION=true:
 #   ros2 topic pub -1 /arm_motion_confirm std_msgs/msg/Bool "{data: true}"
 # Exit code: 0 on SUCCESS, 1 on FAILURE, 2 on bad arguments.
@@ -39,9 +39,9 @@ if [ "${1:-}" = "set" ]; then
   [ $# -eq 2 ] || usage
   case "$2" in
     1) TOOL=pointer_tester ;;
-    2) TOOL=hoto_screwdriver ;;
+    2) TOOL=suction_cup ;;
     3) TOOL=rg6_tool ;;
-    4) TOOL=suction_cup ;;
+    4) TOOL=hoto_screwdriver ;;
     none|empty) TOOL="" ;;
     pointer_tester|hoto_screwdriver|rg6_tool|suction_cup) TOOL="$2" ;;
     *) usage ;;
