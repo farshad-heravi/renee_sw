@@ -45,7 +45,7 @@ Without `ZENOH_SESSION_OVERRIDE` (see the comment in `docker-compose.yaml:190`) 
 mkdir -p ~/frc_link && unzip campetella_cell_relay.zip -d ~/frc_link     # cell_relay.py, frc_link_common.py, channels.yaml, campetella_cell_sim.py
 mkdir -p ~/.config/renee && read -rsp 'campetella password: ' P; echo; printf '%s' "$P" > ~/.config/renee/frc_password; unset P; chmod 600 ~/.config/renee/frc_password
 
-docker run --rm -it --network host \
+docker run --rm -it --network host --user "$(id -u):$(id -g)" -e HOME=/tmp \
   -v "$PWD":/renee -v ~/frc_link:/frc_link:ro -v ~/.config/renee/frc_password:/frc_password:ro \
   -e RMW_IMPLEMENTATION=rmw_zenoh_cpp -e ROS_DOMAIN_ID=38 \
   -e ZENOH_SESSION_OVERRIDE='mode="client";connect/endpoints=["tcp/127.0.0.1:7447"]' \
@@ -53,12 +53,14 @@ docker run --rm -it --network host \
   -e FRC_CELL=campetella -e FRC_USERNAME=campetella -e FRC_PASSWORD_FILE=/frc_password \
   -e FRC_LINK_CHANNELS=/frc_link/channels.yaml -e FRC_LOG_MESSAGES=1 \
   --entrypoint bash renee-zenoh:jazzy -c '
-    pip3 install -q --break-system-packages websockets==15.0.1 &&
+    pip3 install -q --user --break-system-packages websockets==15.0.1 &&
     source /opt/ros/jazzy/setup.bash && source /renee/install/setup.bash &&
     PYTHONPATH=/frc_link python3 -u /frc_link/cell_relay.py' 2>&1 | tee relay_$(date +%F_%H%M).log
 ```
 
 Run this from the workspace root, where `install/` is.
+`--user` runs the container as you, so it can read your `chmod 600` password file. Without it, the container runs as `robot` (uid 1000) and fails with `Permission denied: '/frc_password'`.
+The file must belong to you, not to root: `ls -l ~/.config/renee/frc_password` (if needed, `sudo chown $USER: ~/.config/renee/frc_password`).
 It is connected when the log shows `carrying 1 channel(s): /execute_bt` and `connected to wss://pso-campetella...`.
 Run only one relay: a second one takes the link over from the first.
 
