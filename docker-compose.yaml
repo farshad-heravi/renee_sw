@@ -1069,6 +1069,7 @@ services:
     environment:
       <<: *zenoh_real_env
       BT_FILE: ${BT_FILE:-}            # required: tree to run (no default, nothing moves by accident)
+      BT_ACTION_SERVER: ${BT_ACTION_SERVER:-false}   # true: serve /execute_bt for the PSO instead of BT_FILE
       BT_SCAN_TRAJECTORY_FILE: ${BT_SCAN_TRAJECTORY_FILE:-}
       BT_CAPTURE_SESSION_DIR: ${BT_CAPTURE_SESSION_DIR:-}
       BT_CAPTURE_SOURCE: ${BT_CAPTURE_SOURCE:-action}

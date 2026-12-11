@@ -3,6 +3,8 @@
 # renee_bt.launch.py, which only adds a 5 s start delay and parameter plumbing; this keeps
 # real-robot BT tests independent of it (use_sim_time is always false).
 # BT_FILE (required, no default): file name in renee_behavior_tree/behavior_tree/ or an absolute path.
+# BT_ACTION_SERVER=true: no BT_FILE; serve /execute_bt (renee_interfaces/action/ExecuteBT) for the PSO and
+#   run the tree of each goal (task_name = entry tree ID, task_param_* = root blackboard entries).
 # BT_SCAN_TRAJECTORY_FILE, BT_CAPTURE_SOURCE, BT_BLACKBOARD, BT_MANAGED: passed as the parameters
 #   scan_trajectory_file, capture_source, bt_blackboard, managed only when non-empty.
 # BT_CAPTURE_SESSION_DIR (capture_session_dir): empty = new data/scan_sessions/<experiment>_<stamp>,
@@ -21,20 +23,26 @@ source install/setup.bash
 
 bt_tree_dir="$(ros2 pkg prefix renee_behavior_tree)/share/renee_behavior_tree/behavior_tree"
 bt_file="${BT_FILE:-}"
-if [ -z "$bt_file" ]; then
-  echo "[bt_zenoh] BT_FILE is required (no default tree, so nothing moves by accident). Available:" >&2
-  ls "$bt_tree_dir" | grep '\.xml$' | sed 's/^/  /' >&2
-  echo "Example: BT_FILE=tool_exchange.xml BT_BLACKBOARD=\"operation=check;clamp=3\" docker compose up bt-zenoh" >&2
-  exit 1
+if [ "${BT_ACTION_SERVER:-false}" = "true" ]; then
+  bt_file="$bt_tree_dir/execute_bt"   # not loaded: names the capture session only
+  echo "[bt_zenoh] serving /execute_bt with the trees of $bt_tree_dir"
+else
+  bt_file="${BT_FILE:-}"
+  if [ -z "$bt_file" ]; then
+    echo "[bt_zenoh] BT_FILE is required (no default tree, so nothing moves by accident). Available:" >&2
+    ls "$bt_tree_dir" | grep '\.xml$' | sed 's/^/  /' >&2
+    echo "Example: BT_FILE=tool_exchange.xml BT_BLACKBOARD=\"operation=check;clamp=3\" docker compose up bt-zenoh" >&2
+    exit 1
+  fi
+  if [[ "$bt_file" != /* ]]; then
+    bt_file="$(ros2 pkg prefix renee_behavior_tree)/share/renee_behavior_tree/behavior_tree/$bt_file"
+  fi
+  if [ ! -f "$bt_file" ]; then
+    echo "[bt_zenoh] behavior tree file not found: $bt_file" >&2
+    exit 1
+  fi
+  echo "[bt_zenoh] behavior tree: $bt_file"
 fi
-if [[ "$bt_file" != /* ]]; then
-  bt_file="$(ros2 pkg prefix renee_behavior_tree)/share/renee_behavior_tree/behavior_tree/$bt_file"
-fi
-if [ ! -f "$bt_file" ]; then
-  echo "[bt_zenoh] behavior tree file not found: $bt_file" >&2
-  exit 1
-fi
-echo "[bt_zenoh] behavior tree: $bt_file"
 
 # Capture session (dataset) folder: empty -> a new <data>/scan_sessions/<experiment>_<YYYYmmdd_HHMMSS>
 # (experiment from the trajectory YAML, else the tree name), so every run gets its own folder; a bare
@@ -64,6 +72,7 @@ param_args+=(-p "capture_session_dir:=${session_dir}")
 # YAML file(s) of blackboard entries, comma-separated, name in renee_behavior_tree/config or absolute path.
 [ -n "${BT_BLACKBOARD_FILE:-}" ] && param_args+=(-p "bt_blackboard_file:=${BT_BLACKBOARD_FILE}")
 [ -n "${BT_MANAGED:-}" ] && param_args+=(-p "managed:=${BT_MANAGED}")
+[ "${BT_ACTION_SERVER:-false}" = "true" ] && param_args+=(-p "action_server:=true")
 
 config_dir="$(ros2 pkg prefix renee_behavior_tree)/share/renee_behavior_tree/config"
 config_path() {  # file name in config_dir, absolute path, or empty

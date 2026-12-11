@@ -1,0 +1,29 @@
+# Copied from RENEE-EU-Project/renee_interfaces, arcelik/action/ExecuteBT.action (the type the PSO calls).
+# Keep the fields identical to that file: the PSO client and our /execute_bt server must share one type.
+# Campetella: served by renee_bt_node with action_server:=true; task_name = an entry tree ID, params = root blackboard entries.
+# RENEE use case: Arcelik (refrigerator disassembly, LMS cell, University of Patras).
+# ROS 2 action /execute_bt, type renee_interfaces/action/ExecuteBT, served by the cell's behaviour-tree executor (node bt_executor).
+# This is the only interface the platform orchestrator (PSO) needs. README.md in the parent folder says what to put in the goal.
+
+# Goal
+# For a PSO task set task_name and leave bt_xml empty. Exactly one of the two must be set: a goal with both or neither is
+# rejected, and so is a goal sent while the executor runs another one (one task at a time).
+string bt_xml                # A whole behaviour tree as BT.CPP XML. Not used by the PSO: leave empty
+string task_name             # What to do: a request in words (e.g. "Remove the PCB cover") or the ID of a validated tree of the cell (e.g. "ArcelikDemoV1")
+string[] task_param_keys     # Parameter names of a tree by name (e.g. ["tool_id", "mode"]). Same length as task_param_values. Empty for a request in words
+string[] task_param_values   # Matching values (e.g. ["f_end_effector", "mount"])
+---
+# Result
+bool success                  # true only when the task ran to its end: final_status is "SUCCESS"
+string message                # What happened in words; on failure the reason. There is no numeric error code
+string final_status           # "SUCCESS", "FAILURE" (a step failed), "CANCELLED" (the client cancelled), "REJECTED" (nothing ran: the request in words could not be planned)
+float32 execution_time_sec    # Wall-clock time of the run (seconds)
+uint32 total_ticks            # Behaviour tree ticks used
+string failed_node_name       # Name of the first node that failed ("" if none)
+string failed_node_type       # Skill of that node: "ApproachPose", "MoveL", ...
+string failed_node_error      # Error detail from that skill's handler
+string node_reports_json      # JSON array, one report per node: name, type, path, last_status, success_count, failure_count, transitions, duration_s, error ("[]" if nothing ran)
+---
+# Feedback
+string tree_status            # "PLANNING", "AWAITING_APPROVAL", "NO_PART", "TUNING", then the tree's status while it runs ("RUNNING", ...). See README.md
+uint32 tick_count             # Ticks so far (0 while the request is planned)
