@@ -18,10 +18,10 @@ It carries only `/execute_bt` (see `channels.yaml`), and it moves nothing by its
 
 The server mode exists only on branch `feat/execute-bt-action`, in `renee_sw` and in `renee_behavior_tree`.
 It also needs the new package `renee_interfaces`.
-**Farshad has to push that branch first.** Then:
+The branch is on GitLab (`origin`) and GitHub, and it is based on `real_setup`.
 
 ```bash
-git checkout feat/execute-bt-action && git submodule update      # renee_behavior_tree on the same branch
+git fetch origin && git checkout feat/execute-bt-action && git submodule update      # renee_behavior_tree at the matching commit
 colcon build --packages-select renee_interfaces screwdriver_interfaces renee_action_servers renee_behavior_tree
 ```
 
